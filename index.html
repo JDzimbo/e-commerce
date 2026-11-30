@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JDMarket | Shop Smarter</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="container nav">
+    <a class="logo" href="index.html">JD<span>Market</span></a>
+    <form class="search" id="searchForm">
+      <input id="searchInput" type="search" placeholder="Search products..." aria-label="Search products">
+      <button type="submit">Search</button>
+    </form>
+    <nav>
+      <a href="pages/products.html">Shop</a>
+      <a href="pages/wishlist.html">Wishlist</a>
+      <a href="pages/login.html">Account</a>
+      <a class="cart-link" href="pages/cart.html">Cart <b id="cartCount">0</b></a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <p class="eyebrow">WELCOME TO JDMARKET</p>
+        <h1>Everything you need, <span>in one marketplace.</span></h1>
+        <p class="hero-text">Shop products from our store, trusted marketplace sellers and selected affiliate partners.</p>
+        <div class="hero-actions">
+          <a class="btn primary" href="pages/products.html">Start Shopping</a>
+          <a class="btn secondary" href="pages/signup.html">Become a Seller</a>
+        </div>
+      </div>
+      <div class="hero-card">
+        <div class="hero-icon">🛍️</div>
+        <h3>One platform. Multiple ways to shop.</h3>
+        <p>Own-store products, independent sellers and partner offers can live together on JDMarket.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <div><p class="eyebrow">EXPLORE</p><h2>Shop by category</h2></div>
+        <a href="pages/products.html">View all →</a>
+      </div>
+      <div class="categories">
+        <a href="pages/products.html?category=electronics" class="category">📱<strong>Electronics</strong><small>Devices & accessories</small></a>
+        <a href="pages/products.html?category=electrical" class="category">💡<strong>Electrical</strong><small>Tools & materials</small></a>
+        <a href="pages/products.html?category=home" class="category">🏠<strong>Home</strong><small>Useful essentials</small></a>
+        <a href="pages/products.html?category=fashion" class="category">👕<strong>Fashion</strong><small>Everyday style</small></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section muted">
+    <div class="container">
+      <div class="section-head"><div><p class="eyebrow">TRENDING</p><h2>Popular products</h2></div><a href="pages/products.html">Browse store →</a></div>
+      <div class="product-grid" id="featuredProducts"></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container benefits">
+      <div><span>🚚</span><h3>Delivery</h3><p>Delivery options can be configured for different locations.</p></div>
+      <div><span>🔒</span><h3>Secure checkout</h3><p>Payment gateway integration will be connected in the backend stage.</p></div>
+      <div><span>🏪</span><h3>Marketplace sellers</h3><p>Businesses can eventually open stores and manage their products.</p></div>
+      <div><span>🔗</span><h3>Partner offers</h3><p>Affiliate products can send shoppers to approved external partners.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer"><div class="container footer-inner"><div><a class="logo" href="index.html">JD<span>Market</span></a><p>Shop. Sell. Grow.</p></div><div><a href="pages/products.html">Products</a><a href="pages/signup.html">Sell on JDMarket</a><a href="pages/account.html">My Account</a></div></div><p class="copyright">© 2026 JDMarket. All rights reserved.</p></footer>
+<script src="js/main.js"></script>
+</body>
+</html>
