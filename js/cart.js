@@ -1,1 +1,55 @@
-document.addEventListener("DOMContentLoaded",()=>{const items=document.getElementById("cartItems"),summary=document.getElementById("cartSummary");function render(){const c=getCart();if(!c.length){items.innerHTML="<div class='empty-state'><div>🛒</div><h2>Your cart is empty</h2><p>Add products to get started.</p><a class='btn primary' href='products.html'>Shop products</a></div>";summary.innerHTML="";return}let total=0;items.innerHTML=c.map(i=>{const p=PRODUCTS.find(x=>x.id===i.id);if(!p)return"";total+=p.price*i.qty;return `<div class="cart-row"><div class="mini"><div class="mini-icon">${p.icon}</div><div><strong>${p.name}</strong><small>${money(p.price)} each</small></div></div><input data-id="${p.id}" class="cart-qty" type="number" min="1" value="${i.qty}"><strong>${money(p.price*i.qty)}</strong><button class="btn remove" data-remove="${p.id}">Remove</button></div>`}).join("");summary.innerHTML=`<div class="summary-card"><div class="summary-line"><span>Subtotal</span><strong>${money(total)}</strong></div><div class="summary-line"><span>Delivery</span><span>Calculated at checkout</span></div><div class="summary-line summary-total"><span>Total</span><strong>${money(total)}</strong></div><a class="btn primary full" style="margin-top:18px" href="checkout.html">Proceed to checkout</a></div>`;document.querySelectorAll(".cart-qty").forEach(e=>e.onchange=()=>{const x=c.find(i=>i.id===Number(e.dataset.id));x.qty=Math.max(1,Number(e.value));saveCart(c);render()});document.querySelectorAll("[data-remove]").forEach(e=>e.onclick=()=>{saveCart(c.filter(i=>i.id!==Number(e.dataset.remove)));render()})}render()});
+// ============================================================
+// JDstore — Cart (per user, stored in localStorage)
+// ============================================================
+
+function cartKey() {
+  const u = getUser();
+  return u ? "bm_cart_" + u.id : null;
+}
+function getCart() {
+  const k = cartKey();
+  return k ? JSON.parse(localStorage.getItem(k) || "[]") : [];
+}
+function saveCart(items) {
+  const k = cartKey();
+  if (k) {
+    localStorage.setItem(k, JSON.stringify(items));
+    refreshCartBadge();
+  }
+}
+function cartCount() {
+  return getCart().reduce((s, i) => s + i.qty, 0);
+}
+
+function addToCart(productId, qty = 1) {
+  if (!getUser()) {
+    toast("Please sign in to add to cart", "error");
+    setTimeout(() => location.href = "/pages/login.html", 700);
+    return;
+  }
+  const cart = getCart();
+  const row = cart.find(i => i.productId === productId);
+  if (row) row.qty += qty;
+  else cart.push({ productId, qty });
+  saveCart(cart);
+  toast("Added to cart", "success");
+}
+function updateCartQty(productId, qty) {
+  saveCart(getCart().map(i =>
+    i.productId === productId ? { ...i, qty: Math.max(1, qty) } : i
+  ));
+}
+function removeFromCart(productId) {
+  saveCart(getCart().filter(i => i.productId !== productId));
+}
+function clearCart() {
+  saveCart([]);
+}
+
+function refreshCartBadge() {
+  const badge = document.querySelector(".cart-badge");
+  if (!badge) return;
+  const n = cartCount();
+  badge.textContent = n;
+  badge.style.display = n > 0 ? "" : "none";
+}

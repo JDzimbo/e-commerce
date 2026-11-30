@@ -1,1 +1,28 @@
-document.addEventListener("DOMContentLoaded",()=>{const list=document.getElementById("ordersList");if(list){const o=JSON.parse(localStorage.getItem("jdmarket_orders")||"[]");list.innerHTML=o.length?o.map(x=>`<div class="cart-row"><div><strong>Order #${x.id}</strong><small>${x.date}</small></div><span>${x.status}</span><strong>${money(x.total)}</strong></div>`).join(""):"<div class='empty-state'><div>📦</div><h2>No orders yet</h2><p>Your completed orders will appear here.</p><a class='btn primary' href='products.html'>Start shopping</a></div>"}const w=document.getElementById("wishlistGrid");if(w){const ids=JSON.parse(localStorage.getItem("jdmarket_wishlist")||"[]");const p=PRODUCTS.filter(x=>ids.includes(x.id));w.innerHTML=p.length?p.map(productCard).join(""):"<div class='empty-state' style='grid-column:1/-1'><div>❤️</div><h2>Your wishlist is empty</h2><p>Save products you want to revisit.</p></div>"}});
+// ============================================================
+// JDstore — Account actions
+// ============================================================
+
+function updateProfile(patch) {
+  const user = getUser();
+  if (!user) throw new Error("Not signed in");
+  const users = JSON.parse(localStorage.getItem("bm_users") || "[]");
+  const idx = users.findIndex(u => u.id === user.id);
+  users[idx] = { ...users[idx], ...patch };
+  localStorage.setItem("bm_users", JSON.stringify(users));
+  toast("Profile updated", "success");
+}
+
+function changePassword(current, next) {
+  const user = getUser();
+  if (!user) throw new Error("Not signed in");
+  if (user.password !== current) throw new Error("Current password is incorrect");
+  if (next.length < 6) throw new Error("New password must be at least 6 characters");
+  updateProfile({ password: next });
+  toast("Password changed", "success");
+}
+
+function becomeSeller(data) {
+  updateProfile({ role: "seller", ...data });
+  toast("You're now a seller! 🎉", "success");
+  setTimeout(() => location.href = "/pages/seller/dashboard.html", 900);
+}

@@ -1,1 +1,51 @@
-document.addEventListener("DOMContentLoaded",()=>{const id=Number(new URLSearchParams(location.search).get("id"));const p=PRODUCTS.find(x=>x.id===id),box=document.getElementById("productDetails");if(!p){box.innerHTML="<div class='empty-state'><h2>Product not found</h2><a class='btn primary' href='products.html'>Back to products</a></div>";return}box.innerHTML=`<div class="detail-grid"><div class="detail-image">${p.icon}</div><div class="detail-info"><span class="tag">${p.source==="store"?"JDMarket Store":p.source==="seller"?"Marketplace Seller":"Partner Offer"}</span><h1>${p.name}</h1><div class="price">${money(p.price)}</div><p>${p.desc}</p><p style="margin-top:15px">This frontend is ready for real product data, seller information, stock and reviews once the backend is connected.</p>${p.external?`<a class="btn primary" style="margin-top:25px" href="#" onclick="event.preventDefault();alert('Affiliate tracking link will be connected here.')">Buy from partner</a><p class="affiliate-note">Partner offer — external checkout.</p>`:`<div class="quantity"><label>Quantity <input id="qty" type="number" min="1" value="1"></label></div><button class="btn primary" id="addBtn">Add to cart</button>`}<a class="btn" style="margin-left:8px" href="wishlist.html" onclick="toggleWish(${p.id})">♡ Save</a></div></div>`;const b=document.getElementById("addBtn");if(b)b.onclick=()=>{let c=getCart(),i=c.find(x=>x.id===p.id),qty=Math.max(1,Number(document.getElementById("qty").value));i?i.qty+=qty:c.push({id:p.id,qty});saveCart(c);location.href="cart.html"}});
+// ============================================================
+// JDstore — Product detail page logic
+// ============================================================
+
+document.addEventListener("DOMContentLoaded", () => {
+  const mount = document.getElementById("productDetails");
+  if (!mount) return;
+
+  const id = new URLSearchParams(location.search).get("id");
+  const p = getProduct(id);
+
+  if (!p) {
+    mount.innerHTML = `
+      <div class="empty">
+        <div class="icon">❓</div>
+        <h2>Product not found</h2>
+        <a class="btn btn-primary" href="/pages/products.html">Back to shop</a>
+      </div>`;
+    return;
+  }
+
+  const users  = JSON.parse(localStorage.getItem("bm_users") || "[]");
+  const seller = users.find(u => u.id === p.sellerId);
+
+  mount.innerHTML = `
+    <div class="grid grid-2" style="align-items:start">
+      <img src="${p.image}" alt="${p.name}"
+           style="border-radius:var(--radius-lg);width:100%">
+      <div>
+        <span class="cat-tag">${getCategoryName(p.category)} · ${p.sub || ""}</span>
+        <h1 style="margin:12px 0">${p.name}</h1>
+        <div class="price-lg">${formatPrice(p.price)}</div>
+        <p style="margin:16px 0">${p.desc || ""}</p>
+        <p><small>Sold by <strong>${seller ? seller.name : "Unknown"}</strong>
+           · In stock: ${p.stock}</small></p>
+        <div class="flex gap-8 mt-24">
+          <input id="qty" type="number" min="1" max="${p.stock}" value="1"
+                 class="form-control" style="width:90px">
+          <button class="btn btn-primary" id="addBtn">Add to Cart</button>
+          <button class="btn btn-outline" id="wishBtn">♡ Wishlist</button>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById("addBtn").onclick = () =>
+    addToCart(p.id, Math.max(1, Number(document.getElementById("qty").value) || 1));
+
+  document.getElementById("wishBtn").onclick = () => {
+    toast("Saved to wishlist", "success");
+  };
+});
