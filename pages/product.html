@@ -1,7 +1,28 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Product | JDMarket</title><link rel="stylesheet" href="../css/style.css"></head>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
 <body>
-<header class="site-header"><div class="container nav"><a class="logo" href="../index.html">JD<span>Market</span></a><form class="search" id="searchForm"><input id="searchInput" type="search" placeholder="Search products..."><button>Search</button></form><nav><a href="products.html">Shop</a><a href="wishlist.html">Wishlist</a><a href="login.html">Account</a><a class="cart-link" href="cart.html">Cart <b id="cartCount">0</b></a></nav></div></header>
-<main class="section"><div class="container" id="productDetails"></div></main>
-<footer class="footer"><div class="container footer-inner"><div><a class="logo" href="../index.html">JD<span>Market</span></a></div><div><a href="products.html">Shop</a><a href="cart.html">Cart</a></div></div></footer>
-<script src="../js/main.js"></script><script src="../js/product.js"></script></body></html>
+  <div data-navbar></div>
+
+  <main class="container page">
+    <a href="/pages/products.html" class="muted" style="display:inline-block;margin-bottom:16px;">← Back to shop</a>
+    <div id="productDetails"></div>
+  </main>
+
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/product.js"></script>
+</body>
+</html>

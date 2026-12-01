@@ -1,11 +1,94 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Products | JDMarket</title><link rel="stylesheet" href="../css/style.css"></head>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
 <body>
-<header class="site-header"><div class="container nav"><a class="logo" href="../index.html">JD<span>Market</span></a><form class="search" id="searchForm"><input id="searchInput" type="search" placeholder="Search products..."><button>Search</button></form><nav><a href="products.html">Shop</a><a href="wishlist.html">Wishlist</a><a href="login.html">Account</a><a class="cart-link" href="cart.html">Cart <b id="cartCount">0</b></a></nav></div></header>
-<main class="section"><div class="container">
-  <div class="page-title"><p class="eyebrow">OUR CATALOG</p><h1>Products</h1><p>Browse products available through JDMarket.</p></div>
-  <div class="toolbar"><select id="categoryFilter"><option value="all">All categories</option><option value="electronics">Electronics</option><option value="electrical">Electrical</option><option value="home">Home</option><option value="fashion">Fashion</option></select><select id="sourceFilter"><option value="all">All sources</option><option value="store">JDMarket Store</option><option value="seller">Marketplace Seller</option><option value="affiliate">Partner Offer</option></select><select id="sortFilter"><option value="featured">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></div>
-  <div class="product-grid" id="productsGrid"></div>
-</div></main>
-<footer class="footer"><div class="container footer-inner"><div><a class="logo" href="../index.html">JD<span>Market</span></a></div><div><a href="signup.html">Sell on JDMarket</a><a href="account.html">Account</a></div></div></footer>
-<script src="../js/main.js"></script><script src="../js/products.js"></script></body></html>
+  <div data-navbar></div>
+
+  <main class="container page">
+    <h1 style="margin-bottom:8px">Shop Products</h1>
+    <p class="muted mb-24" id="resultCount"></p>
+
+    <!-- Filters -->
+    <div class="card mb-24">
+      <div class="flex gap-16" style="flex-wrap:wrap;align-items:end;">
+        <div class="form-group" style="flex:2;min-width:200px;margin:0">
+          <label>Search</label>
+          <input id="searchInput" class="form-control" placeholder="Search products…">
+        </div>
+        <div class="form-group" style="flex:1;min-width:160px;margin:0">
+          <label>Category</label>
+          <select id="catFilter" class="form-control"></select>
+        </div>
+        <div class="form-group" style="flex:1;min-width:160px;margin:0">
+          <label>Sort</label>
+          <select id="sortFilter" class="form-control">
+            <option value="default">Default</option>
+            <option value="low">Price: Low → High</option>
+            <option value="high">Price: High → Low</option>
+            <option value="name">Name: A → Z</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grid -->
+    <div class="grid grid-4" id="productsGrid"></div>
+  </main>
+
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(location.search);
+      const grid   = document.getElementById("productsGrid");
+      const count  = document.getElementById("resultCount");
+      const search = document.getElementById("searchInput");
+      const catSel = document.getElementById("catFilter");
+      const sortSel = document.getElementById("sortFilter");
+
+      // Populate category dropdown
+      catSel.innerHTML =
+        `<option value="all">All Categories</option>` +
+        CATEGORIES.map(c => `<option value="${c.slug}">${c.name}</option>`).join("");
+
+      // Preload from URL
+      if (params.get("q"))   search.value = params.get("q");
+      if (params.get("cat")) catSel.value = params.get("cat");
+
+      function render() {
+        const list = filterProducts({
+          q: search.value.trim(),
+          cat: catSel.value,
+          sort: sortSel.value,
+        });
+
+        count.textContent = `${list.length} product${list.length === 1 ? "" : "s"} found`;
+
+        grid.innerHTML = list.length
+          ? list.map(productCardHTML).join("")
+          : `<div class="empty" style="grid-column:1/-1">
+               <div class="icon">🔎</div>
+               <h2>No products found</h2>
+               <p>Try another search or category.</p>
+             </div>`;
+      }
+
+      [search, catSel, sortSel].forEach(el => el.addEventListener("input", render));
+      render();
+    });
+  </script>
+</body>
+</html>

@@ -3,79 +3,89 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JDMarket | Shop Smarter</title>
-  <link rel="stylesheet" href="css/style.css">
+  <title>JDstore — Everything you need, delivered.</title>
+  <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="container nav">
-    <a class="logo" href="index.html">JD<span>Market</span></a>
-    <form class="search" id="searchForm">
-      <input id="searchInput" type="search" placeholder="Search products..." aria-label="Search products">
-      <button type="submit">Search</button>
-    </form>
-    <nav>
-      <a href="pages/products.html">Shop</a>
-      <a href="pages/wishlist.html">Wishlist</a>
-      <a href="pages/login.html">Account</a>
-      <a class="cart-link" href="pages/cart.html">Cart <b id="cartCount">0</b></a>
-    </nav>
-  </div>
-</header>
+  <div data-navbar></div>
 
-<main>
-  <section class="hero">
-    <div class="container hero-grid">
+  <main class="container page">
+    <!-- Hero -->
+    <section class="hero">
       <div>
-        <p class="eyebrow">WELCOME TO JDMARKET</p>
-        <h1>Everything you need, <span>in one marketplace.</span></h1>
-        <p class="hero-text">Shop products from our store, trusted marketplace sellers and selected affiliate partners.</p>
-        <div class="hero-actions">
-          <a class="btn primary" href="pages/products.html">Start Shopping</a>
-          <a class="btn secondary" href="pages/signup.html">Become a Seller</a>
+        <h1>Everything you need,<br>delivered to your door.</h1>
+        <p>Shop electronics, fashion, home goods, building materials, solar and more — from trusted sellers across Nigeria.</p>
+        <div class="flex gap-8">
+          <a href="/pages/products.html" class="btn btn-primary">Start Shopping</a>
+          <a href="/pages/signup.html" class="btn btn-outline">Become a Seller</a>
         </div>
       </div>
-      <div class="hero-card">
-        <div class="hero-icon">🛍️</div>
-        <h3>One platform. Multiple ways to shop.</h3>
-        <p>Own-store products, independent sellers and partner offers can live together on JDMarket.</p>
+      <div style="font-size:8rem;text-align:center;">🛒</div>
+    </section>
+
+    <!-- Categories -->
+    <div class="section-head">
+      <h2>Shop by Category</h2>
+      <a href="/pages/products.html">View all →</a>
+    </div>
+    <div class="cat-grid" id="categoryGrid"></div>
+
+    <!-- Featured products -->
+    <div class="section-head">
+      <h2>Popular Products</h2>
+      <a href="/pages/products.html">Browse all →</a>
+    </div>
+    <div class="grid grid-4" id="featuredGrid"></div>
+
+    <!-- Trust strip -->
+    <div class="grid grid-4 mt-24" style="margin-top:56px;">
+      <div class="card text-center">
+        <div style="font-size:2rem;">🚚</div>
+        <h3 style="margin:8px 0">Fast Delivery</h3>
+        <p style="font-size:0.9rem">Pay on delivery available across major cities.</p>
+      </div>
+      <div class="card text-center">
+        <div style="font-size:2rem;">🔒</div>
+        <h3 style="margin:8px 0">Secure Checkout</h3>
+        <p style="font-size:0.9rem">Your order and data are protected.</p>
+      </div>
+      <div class="card text-center">
+        <div style="font-size:2rem;">🏪</div>
+        <h3 style="margin:8px 0">Trusted Sellers</h3>
+        <p style="font-size:0.9rem">Verified sellers across categories.</p>
+      </div>
+      <div class="card text-center">
+        <div style="font-size:2rem;">💬</div>
+        <h3 style="margin:8px 0">Real Support</h3>
+        <p style="font-size:0.9rem">We're here to help with every order.</p>
       </div>
     </div>
-  </section>
+  </main>
 
-  <section class="section">
-    <div class="container">
-      <div class="section-head">
-        <div><p class="eyebrow">EXPLORE</p><h2>Shop by category</h2></div>
-        <a href="pages/products.html">View all →</a>
-      </div>
-      <div class="categories">
-        <a href="pages/products.html?category=electronics" class="category">📱<strong>Electronics</strong><small>Devices & accessories</small></a>
-        <a href="pages/products.html?category=electrical" class="category">💡<strong>Electrical</strong><small>Tools & materials</small></a>
-        <a href="pages/products.html?category=home" class="category">🏠<strong>Home</strong><small>Useful essentials</small></a>
-        <a href="pages/products.html?category=fashion" class="category">👕<strong>Fashion</strong><small>Everyday style</small></a>
-      </div>
-    </div>
-  </section>
+  <div data-footer></div>
 
-  <section class="section muted">
-    <div class="container">
-      <div class="section-head"><div><p class="eyebrow">TRENDING</p><h2>Popular products</h2></div><a href="pages/products.html">Browse store →</a></div>
-      <div class="product-grid" id="featuredProducts"></div>
-    </div>
-  </section>
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
 
-  <section class="section">
-    <div class="container benefits">
-      <div><span>🚚</span><h3>Delivery</h3><p>Delivery options can be configured for different locations.</p></div>
-      <div><span>🔒</span><h3>Secure checkout</h3><p>Payment gateway integration will be connected in the backend stage.</p></div>
-      <div><span>🏪</span><h3>Marketplace sellers</h3><p>Businesses can eventually open stores and manage their products.</p></div>
-      <div><span>🔗</span><h3>Partner offers</h3><p>Affiliate products can send shoppers to approved external partners.</p></div>
-    </div>
-  </section>
-</main>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      // Category grid
+      document.getElementById("categoryGrid").innerHTML = CATEGORIES.map(c => `
+        <a class="cat-card" href="/pages/products.html?cat=${c.slug}">
+          <div class="icon">${c.icon}</div>
+          <div class="name">${c.name}</div>
+        </a>`).join("");
 
-<footer class="footer"><div class="container footer-inner"><div><a class="logo" href="index.html">JD<span>Market</span></a><p>Shop. Sell. Grow.</p></div><div><a href="pages/products.html">Products</a><a href="pages/signup.html">Sell on JDMarket</a><a href="pages/account.html">My Account</a></div></div><p class="copyright">© 2026 JDMarket. All rights reserved.</p></footer>
-<script src="js/main.js"></script>
+      // Featured products (first 8)
+      const featured = getProducts().slice(0, 8);
+      document.getElementById("featuredGrid").innerHTML =
+        featured.map(productCardHTML).join("");
+    });
+  </script>
 </body>
 </html>

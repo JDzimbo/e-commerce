@@ -1,3 +1,76 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Sign Up | JDMarket</title><link rel="stylesheet" href="../css/style.css"></head>
-<body><main class="auth-page"><div class="auth-card wide"><a class="logo" href="../index.html">JD<span>Market</span></a><p class="eyebrow">JOIN JDMARKET</p><h1>Create your account</h1><form id="signupForm" class="auth-form"><label>Full name<input name="name" required></label><label>Email<input name="email" type="email" required></label><label>Phone number<input name="phone" required></label><label>Account type<select name="type"><option value="customer">Customer</option><option value="seller">Seller</option></select></label><label>Password<input name="password" type="password" minlength="6" required></label><label>Confirm password<input name="confirm" type="password" required></label><button class="btn primary full">Create account</button></form><div id="authMessage" class="message"></div><p>Already have an account? <a href="login.html">Login</a></p></div></main><script src="../js/auth.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign up — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <h1>Create your account</h1>
+      <p class="sub">Join JDstore in seconds.</p>
+
+      <form id="signupForm" novalidate>
+        <div class="form-group">
+          <label>Full name</label>
+          <input name="name" class="form-control" required autocomplete="name">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" name="email" class="form-control" required autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label>Phone</label>
+          <input name="phone" class="form-control" placeholder="+234 800 000 0000" required autocomplete="tel">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Password</label>
+            <input type="password" name="password" class="form-control" required minlength="6" autocomplete="new-password">
+          </div>
+          <div class="form-group">
+            <label>Confirm</label>
+            <input type="password" name="confirm" class="form-control" required autocomplete="new-password">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Create account</button>
+      </form>
+
+      <p class="foot">Already have an account? <a href="/pages/login.html">Sign in</a></p>
+      <p class="foot"><a href="/index.html">← Back to store</a></p>
+    </div>
+  </div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("signupForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const f = e.target;
+        if (f.password.value !== f.confirm.value) {
+          toast("Passwords do not match", "error");
+          return;
+        }
+        try {
+          signup({
+            name: f.name.value.trim(),
+            email: f.email.value.trim(),
+            phone: f.phone.value.trim(),
+            password: f.password.value,
+          });
+          toast("Account created 🎉", "success");
+          setTimeout(() => location.href = "/pages/account.html", 600);
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      });
+    });
+  </script>
+</body>
+</html>

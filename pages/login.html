@@ -1,3 +1,65 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Login | JDMarket</title><link rel="stylesheet" href="../css/style.css"></head>
-<body><main class="auth-page"><div class="auth-card"><a class="logo" href="../index.html">JD<span>Market</span></a><p class="eyebrow">WELCOME BACK</p><h1>Sign in</h1><form id="loginForm" class="auth-form"><label>Email<input type="email" required></label><label>Password<input type="password" required></label><button class="btn primary full">Login</button></form><a class="text-link" href="forgot-password.html">Forgot password?</a><p>Don't have an account? <a href="signup.html">Create one</a></p><div id="authMessage" class="message"></div></div></main><script src="../js/auth.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <h1>Welcome back</h1>
+      <p class="sub">Sign in to continue to JDstore.</p>
+
+      <form id="loginForm" novalidate>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" name="email" class="form-control" required autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" name="password" class="form-control" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+      </form>
+
+      <p class="foot"><a href="/pages/forgot-password.html">Forgot password?</a></p>
+      <p class="foot">Don't have an account? <a href="/pages/signup.html">Create one</a></p>
+      <p class="foot"><a href="/index.html">← Back to store</a></p>
+
+      <div class="divider"></div>
+      <p class="muted" style="font-size:0.8rem;text-align:center">
+        Demo accounts:<br>
+        <strong>admin@jdstore.com / admin123</strong><br>
+        <strong>seller@jdstore.com / seller123</strong><br>
+        <strong>buyer@jdstore.com / buyer123</strong>
+      </p>
+    </div>
+  </div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("loginForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const f = e.target;
+        try {
+          const user = login(f.email.value.trim(), f.password.value);
+          toast(`Welcome back, ${user.name.split(" ")[0]}!`, "success");
+          const redirect = new URLSearchParams(location.search).get("redirect");
+          setTimeout(() => {
+            location.href = redirect || dashboardFor(user.role);
+          }, 500);
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      });
+    });
+  </script>
+</body>
+</html>
