@@ -1,3 +1,107 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Seller Orders | JDMarket</title><link rel="stylesheet" href="../../css/style.css"></head>
-<body><header class="site-header"><div class="container nav"><a class="logo" href="../../index.html">JD<span>Market</span></a><nav><a href="dashboard.html">Dashboard</a><a href="products.html">Products</a><a href="orders.html">Orders</a><a href="../account.html">Account</a></nav></div></header><main class="section"><div class="container"><div class="page-title"><p class="eyebrow">SELLER CENTER</p><h1>Seller Orders</h1></div><div class='empty-state'><div>🧾</div><h2>No orders yet</h2><p>Customer orders will appear here when the marketplace backend is connected.</p></div></div></main><footer class="footer"><div class="container footer-inner"><a class="logo" href="../../index.html">JD<span>Market</span></a></div></footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orders — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div data-navbar></div>
+
+  <main class="container">
+    <div class="dash">
+      <aside class="sidebar">
+        <h3>Seller Center</h3>
+        <a href="/pages/seller/dashboard.html">📊 Dashboard</a>
+        <a href="/pages/seller/products.html">📦 My Products</a>
+        <a href="/pages/seller/add-product.html">➕ Add Product</a>
+        <a href="/pages/seller/orders.html" class="active">🧾 Orders</a>
+        <a href="/pages/account.html">👤 Account</a>
+      </aside>
+
+      <section class="dash-main" id="dashMain"></section>
+    </div>
+  </main>
+
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      if (!requireRole("seller")) return;
+
+      const user = getUser();
+      const mount = document.getElementById("dashMain");
+
+      function render() {
+        const orders = sellerOrders(user.id);
+
+        if (!orders.length) {
+          mount.innerHTML = `
+            <h1>Orders</h1>
+            <div class="empty mt-24">
+              <div class="icon">🧾</div>
+              <h2>No orders yet</h2>
+              <p>Customer orders containing your products will appear here.</p>
+            </div>`;
+          return;
+        }
+
+        mount.innerHTML = `
+          <h1 class="mb-24">Orders (${orders.length})</h1>
+          ${orders.map(o => {
+            const mySubtotal = o.items.reduce((s, i) => s + i.price * i.qty, 0);
+            const statusOptions = ["pending","confirmed","shipped","delivered","cancelled"];
+            return `
+              <div class="card mb-16" data-order="${o.id}">
+                <div class="flex-between mb-16">
+                  <div>
+                    <strong>${o.id}</strong><br>
+                    <small class="muted">${new Date(o.createdAt).toLocaleDateString()} · ${o.shipping?.name || ""}</small>
+                  </div>
+                  <div class="flex gap-8" style="align-items:center">
+                    <select class="form-control status-select" data-order-id="${o.id}" style="width:auto">
+                      ${statusOptions.map(s => `<option value="${s}" ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
+                    </select>
+                  </div>
+                </div>
+
+                <table style="margin:8px 0">
+                  <tbody>
+                    ${o.items.map(i => `
+                      <tr>
+                        <td>${i.name}</td>
+                        <td style="text-align:right">× ${i.qty}</td>
+                        <td style="text-align:right">${formatPrice(i.price * i.qty)}</td>
+                      </tr>`).join("")}
+                  </tbody>
+                </table>
+
+                <div class="divider"></div>
+                <div class="flex-between">
+                  <small class="muted">Deliver to: ${o.shipping?.address || ""}, ${o.shipping?.city || ""}</small>
+                  <strong>Your subtotal: ${formatPrice(mySubtotal)}</strong>
+                </div>
+              </div>`;
+          }).join("")}`;
+
+        mount.querySelectorAll(".status-select").forEach(sel => {
+          sel.onchange = () => {
+            updateOrderStatus(sel.dataset.orderId, sel.value);
+            toast(`Order status: ${sel.value}`, "success");
+          };
+        });
+      }
+
+      render();
+    });
+  </script>
+</body>
+</html>

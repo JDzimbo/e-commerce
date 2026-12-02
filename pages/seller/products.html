@@ -1,3 +1,104 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>My Products | JDMarket</title><link rel="stylesheet" href="../../css/style.css"></head>
-<body><header class="site-header"><div class="container nav"><a class="logo" href="../../index.html">JD<span>Market</span></a><nav><a href="dashboard.html">Dashboard</a><a href="products.html">Products</a><a href="orders.html">Orders</a><a href="../account.html">Account</a></nav></div></header><main class="section"><div class="container"><div class="page-title"><p class="eyebrow">SELLER CENTER</p><h1>My Products</h1></div><div class='empty-state'><div>📦</div><h2>No products yet</h2><p>Products will be loaded from the backend database later.</p><a class='btn primary' href='add-product.html'>Add first product</a></div></div></main><footer class="footer"><div class="container footer-inner"><a class="logo" href="../../index.html">JD<span>Market</span></a></div></footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Products — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div data-navbar></div>
+
+  <main class="container">
+    <div class="dash">
+      <aside class="sidebar">
+        <h3>Seller Center</h3>
+        <a href="/pages/seller/dashboard.html">📊 Dashboard</a>
+        <a href="/pages/seller/products.html" class="active">📦 My Products</a>
+        <a href="/pages/seller/add-product.html">➕ Add Product</a>
+        <a href="/pages/seller/orders.html">🧾 Orders</a>
+        <a href="/pages/account.html">👤 Account</a>
+      </aside>
+
+      <section class="dash-main" id="dashMain"></section>
+    </div>
+  </main>
+
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      if (!requireRole("seller")) return;
+
+      const user = getUser();
+      const mount = document.getElementById("dashMain");
+
+      function render() {
+        const products = getProducts().filter(p => p.sellerId === user.id);
+
+        if (!products.length) {
+          mount.innerHTML = `
+            <div class="flex-between mb-24">
+              <h1>My Products</h1>
+              <a href="/pages/seller/add-product.html" class="btn btn-primary">➕ Add Product</a>
+            </div>
+            <div class="empty">
+              <div class="icon">📦</div>
+              <h2>No products yet</h2>
+              <p>List your first product to start selling.</p>
+              <a class="btn btn-primary" href="/pages/seller/add-product.html">Add Product</a>
+            </div>`;
+          return;
+        }
+
+        mount.innerHTML = `
+          <div class="flex-between mb-24">
+            <h1>My Products (${products.length})</h1>
+            <a href="/pages/seller/add-product.html" class="btn btn-primary">➕ Add Product</a>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Image</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr>
+              </thead>
+              <tbody>
+                ${products.map(p => `
+                  <tr data-id="${p.id}">
+                    <td><img src="${p.image}" alt="" style="width:50px;height:50px;object-fit:cover;border-radius:6px"></td>
+                    <td><strong>${p.name}</strong></td>
+                    <td>${getCategoryName(p.category)}</td>
+                    <td>${formatPrice(p.price)}</td>
+                    <td>${p.stock > 0 ? p.stock : `<span class="badge badge-danger">Out</span>`}</td>
+                   <td>
+  <a href="/pages/product.html?id=${p.id}" class="btn btn-outline btn-sm">View</a>
+  <a href="/pages/seller/add-product.html?edit=${p.id}" class="btn btn-ghost btn-sm">Edit</a>
+  <button class="btn btn-danger btn-sm" data-delete="${p.id}">Delete</button>
+</td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>`;
+
+        mount.querySelectorAll("[data-delete]").forEach(btn => {
+          btn.onclick = () => {
+            if (confirm("Delete this product? This cannot be undone.")) {
+              deleteProduct(btn.dataset.delete);
+              toast("Product deleted", "info");
+              render();
+            }
+          };
+        });
+      }
+
+      render();
+    });
+  </script>
+</body>
+</html>

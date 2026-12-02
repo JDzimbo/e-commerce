@@ -1,3 +1,161 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Add Product | JDMarket</title><link rel="stylesheet" href="../../css/style.css"></head>
-<body><header class="site-header"><div class="container nav"><a class="logo" href="../../index.html">JD<span>Market</span></a><nav><a href="dashboard.html">Dashboard</a><a href="products.html">Products</a><a href="orders.html">Orders</a><a href="../account.html">Account</a></nav></div></header><main class="section"><div class="container"><div class="page-title"><p class="eyebrow">SELLER CENTER</p><h1>Add Product</h1></div><form class='form-card seller-form'><label>Product name<input required></label><label>Category<select><option>Electronics</option><option>Electrical</option><option>Home</option><option>Fashion</option></select></label><label>Price (₦)<input type='number' min='0' required></label><label>Stock quantity<input type='number' min='0' required></label><label>Description<textarea required></textarea></label><label>Product image<input type='file' accept='image/*'></label><button class='btn primary'>Save product</button></form></div></main><footer class="footer"><div class="container footer-inner"><a class="logo" href="../../index.html">JD<span>Market</span></a></div></footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Product — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div data-navbar></div>
+
+  <main class="container">
+    <div class="dash">
+      <aside class="sidebar">
+        <h3>Seller Center</h3>
+        <a href="/pages/seller/dashboard.html">📊 Dashboard</a>
+        <a href="/pages/seller/products.html">📦 My Products</a>
+        <a href="/pages/seller/add-product.html" class="active">➕ Add Product</a>
+        <a href="/pages/seller/orders.html">🧾 Orders</a>
+        <a href="/pages/account.html">👤 Account</a>
+      </aside>
+
+      <section class="dash-main" id="dashMain"></section>
+    </div>
+  </main>
+
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      if (!requireRole("seller")) return;
+
+      const user = getUser();
+      const mount = document.getElementById("dashMain");
+
+      // Block pending sellers
+      if (user.status === "pending") {
+        mount.innerHTML = `
+          <h1>Add Product</h1>
+          <div class="card mt-24" style="background:#fdf3dd;border-color:#f5d78e">
+            <h3 style="color:var(--warning)">⏳ Awaiting Approval</h3>
+            <p class="muted mt-8">You can add products once an admin approves your seller account.</p>
+            <a class="btn btn-outline mt-16" href="/pages/seller/dashboard.html">← Back to Dashboard</a>
+          </div>`;
+        return;
+      }
+
+      // Edit mode?
+      const editId = new URLSearchParams(location.search).get("edit");
+      const editing = editId ? getProduct(editId) : null;
+      if (editId && (!editing || editing.sellerId !== user.id)) {
+        mount.innerHTML = `<div class="empty"><div class="icon">❌</div><h2>Product not found</h2><a class="btn btn-primary" href="/pages/seller/products.html">Back to My Products</a></div>`;
+        return;
+      }
+
+      const catOptions = CATEGORIES.map(c =>
+        `<option value="${c.slug}" ${editing && editing.category === c.slug ? "selected" : ""}>${c.name}</option>`).join("");
+
+      mount.innerHTML = `
+        <h1>${editing ? "Edit Product" : "Add New Product"}</h1>
+        <p class="muted mb-24">${editing ? "Update the details below." : "List a new item in your store."}</p>
+
+        <form class="card" id="productForm" style="max-width:640px">
+          <div class="form-group">
+            <label>Product name *</label>
+            <input name="name" class="form-control" required value="${editing ? editing.name : ""}">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Category *</label>
+              <select name="category" class="form-control" id="catSelect" required>${catOptions}</select>
+            </div>
+            <div class="form-group">
+              <label>Subcategory</label>
+              <select name="sub" class="form-control" id="subSelect"></select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Price (₦) *</label>
+              <input type="number" name="price" class="form-control" min="0" required value="${editing ? editing.price : ""}">
+            </div>
+            <div class="form-group">
+              <label>Stock quantity *</label>
+              <input type="number" name="stock" class="form-control" min="0" required value="${editing ? editing.stock : ""}">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Image URL</label>
+            <input name="image" class="form-control" placeholder="https://... (leave blank for random)" value="${editing ? editing.image : ""}">
+          </div>
+
+          <div class="form-group">
+            <label>Description *</label>
+            <textarea name="desc" class="form-control" required>${editing ? editing.desc : ""}</textarea>
+          </div>
+
+          <div class="flex gap-8 mt-16">
+            <button type="submit" class="btn btn-primary">${editing ? "Save Changes" : "Save Product"}</button>
+            <a href="/pages/seller/products.html" class="btn btn-outline">Cancel</a>
+          </div>
+        </form>
+      `;
+
+      const catSel = document.getElementById("catSelect");
+      const subSel = document.getElementById("subSelect");
+
+      function updateSubs() {
+        const cat = CATEGORIES.find(c => c.slug === catSel.value);
+        subSel.innerHTML = `<option value="">— Select —</option>` +
+          (cat ? cat.subs.map(s =>
+            `<option ${editing && editing.sub === s ? "selected" : ""}>${s}</option>`).join("") : "");
+      }
+      catSel.addEventListener("change", updateSubs);
+      updateSubs();
+
+      document.getElementById("productForm").onsubmit = (e) => {
+        e.preventDefault();
+        const f = e.target;
+
+        try {
+          const image = f.image.value.trim() ||
+            `https://picsum.photos/seed/prod${Date.now()}/400/300`;
+
+          const payload = {
+            name: f.name.value.trim(),
+            category: f.category.value,
+            sub: f.sub.value || "",
+            price: Number(f.price.value),
+            stock: Number(f.stock.value),
+            image,
+            desc: f.desc.value.trim(),
+          };
+
+          if (editing) {
+            updateProduct(editing.id, payload);
+            toast("Product updated!", "success");
+          } else {
+            addProduct({ ...payload, sellerId: user.id });
+            toast("Product added!", "success");
+          }
+
+          setTimeout(() => location.href = "/pages/seller/products.html", 600);
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      };
+    });
+  </script>
+</body>
+</html>

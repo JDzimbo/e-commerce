@@ -24,5 +24,63 @@
   <script src="/js/account.js"></script>
   <script src="/js/main.js"></script>
   <script src="/js/product.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const mount = document.getElementById("productDetails");
+      if (!mount) return;
+
+      const id = new URLSearchParams(location.search).get("id");
+      const p  = getProduct(id);
+      if (!p) {
+        mount.innerHTML = `<div class="empty"><div class="icon">❓</div><h2>Product not found</h2><a class="btn btn-primary" href="/pages/products.html">Back to shop</a></div>`;
+        return;
+      }
+
+      const users   = JSON.parse(localStorage.getItem("bm_users") || "[]");
+      const seller  = users.find(u => u.id === p.sellerId);
+      const me      = getUser();
+      const isOwner = me && me.id === p.sellerId;
+
+      const actionButtons = isOwner
+        ? `<a class="btn btn-primary" href="/pages/seller/add-product.html?edit=${p.id}">✏️ Edit Product</a>
+           <button class="btn btn-danger" id="delBtn">🗑 Delete</button>
+           <a class="btn btn-outline" href="/pages/seller/products.html">← Back to My Products</a>`
+        : `<input id="qty" type="number" min="1" max="${p.stock}" value="1" class="form-control" style="width:90px">
+           <button class="btn btn-primary" id="addBtn">Add to Cart</button>
+           <button class="btn btn-outline" id="wishBtn">♡ Wishlist</button>`;
+
+      mount.innerHTML = `
+        <div class="grid grid-2" style="align-items:start">
+          <img src="${p.image}" alt="${p.name}" style="border-radius:var(--radius-lg);width:100%">
+          <div>
+            ${isOwner ? `<div class="card mb-16" style="background:#fdf3dd;border-color:#f5d78e;padding:10px 14px">
+              <small><strong>👁 Preview mode</strong> — this is how buyers see your product.</small>
+            </div>` : ""}
+            <span class="cat-tag">${getCategoryName(p.category)} · ${p.sub || ""}</span>
+            <h1 style="margin:12px 0">${p.name}</h1>
+            <div class="price-lg">${formatPrice(p.price)}</div>
+            <p style="margin:16px 0">${p.desc || ""}</p>
+            <p><small>Sold by <strong>${seller ? (seller.businessName || seller.name) : "Unknown"}</strong> · In stock: ${p.stock}</small></p>
+            <div class="flex gap-8 mt-24" style="flex-wrap:wrap">${actionButtons}</div>
+          </div>
+        </div>`;
+
+      if (isOwner) {
+        document.getElementById("delBtn").onclick = () => {
+          if (confirm("Delete this product? This cannot be undone.")) {
+            deleteProduct(p.id);
+            toast("Product deleted", "info");
+            setTimeout(() => location.href = "/pages/seller/products.html", 500);
+          }
+        };
+      } else {
+        const addBtn = document.getElementById("addBtn");
+        if (addBtn) addBtn.onclick = () =>
+          addToCart(p.id, Math.max(1, Number(document.getElementById("qty").value) || 1));
+        const wishBtn = document.getElementById("wishBtn");
+        if (wishBtn) wishBtn.onclick = () => toast("Saved to wishlist", "success");
+      }
+    });
+  </script>
 </body>
 </html>
