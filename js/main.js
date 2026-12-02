@@ -6,7 +6,6 @@
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-// ----- Toast -----
 function toast(message, type = "info", ms = 2600) {
   let stack = document.querySelector(".toast-stack");
   if (!stack) {
@@ -21,7 +20,6 @@ function toast(message, type = "info", ms = 2600) {
   setTimeout(() => t.remove(), ms);
 }
 
-// ----- Navbar -----
 function buildNavbar() {
   const user  = getUser();
   const count = cartCount();
@@ -60,7 +58,6 @@ function buildNavbar() {
     </header>`;
 }
 
-// ----- Footer -----
 function buildFooter() {
   const catLinks = CATEGORIES.slice(0, 6).map(c =>
     `<a href="/pages/products.html?cat=${c.slug}">${c.name}</a>`).join("");
@@ -79,12 +76,13 @@ function buildFooter() {
             <a href="/pages/account.html">My Account</a>
             <a href="/pages/orders.html">My Orders</a>
             <a href="/pages/wishlist.html">Wishlist</a>
+            <a href="/pages/cart.html">Cart</a>
           </div>
           <div>
             <h4>Support</h4>
-            <a href="#">Help Center</a>
-            <a href="#">Contact Us</a>
-            <a href="#">Returns</a>
+            <a href="/pages/help.html">Help Center</a>
+            <a href="/pages/contact.html">Contact Us</a>
+            <a href="/pages/returns.html">Returns</a>
           </div>
         </div>
         <div class="footer-bottom">
@@ -94,7 +92,6 @@ function buildFooter() {
     </footer>`;
 }
 
-// ----- Logout handler -----
 document.addEventListener("click", (e) => {
   if (e.target.matches("[data-logout]")) {
     e.preventDefault();
@@ -104,7 +101,6 @@ document.addEventListener("click", (e) => {
   }
 });
 
-// ----- Auto-init -----
 document.addEventListener("DOMContentLoaded", () => {
   seedDatabase();
 

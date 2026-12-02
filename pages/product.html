@@ -40,6 +40,7 @@
       const seller  = users.find(u => u.id === p.sellerId);
       const me      = getUser();
       const isOwner = me && me.id === p.sellerId;
+      const saved   = isInWishlist(p.id);
 
       const actionButtons = isOwner
         ? `<a class="btn btn-primary" href="/pages/seller/add-product.html?edit=${p.id}">✏️ Edit Product</a>
@@ -47,7 +48,7 @@
            <a class="btn btn-outline" href="/pages/seller/products.html">← Back to My Products</a>`
         : `<input id="qty" type="number" min="1" max="${p.stock}" value="1" class="form-control" style="width:90px">
            <button class="btn btn-primary" id="addBtn">Add to Cart</button>
-           <button class="btn btn-outline" id="wishBtn">♡ Wishlist</button>`;
+           <button class="btn btn-outline" id="wishBtn">${saved ? "♥ Saved" : "♡ Wishlist"}</button>`;
 
       mount.innerHTML = `
         <div class="grid grid-2" style="align-items:start">
@@ -74,11 +75,14 @@
           }
         };
       } else {
-        const addBtn = document.getElementById("addBtn");
-        if (addBtn) addBtn.onclick = () =>
+        document.getElementById("addBtn").onclick = () =>
           addToCart(p.id, Math.max(1, Number(document.getElementById("qty").value) || 1));
+
         const wishBtn = document.getElementById("wishBtn");
-        if (wishBtn) wishBtn.onclick = () => toast("Saved to wishlist", "success");
+        wishBtn.onclick = () => {
+          const nowSaved = toggleWishlist(p.id);
+          wishBtn.textContent = nowSaved ? "♥ Saved" : "♡ Wishlist";
+        };
       }
     });
   </script>

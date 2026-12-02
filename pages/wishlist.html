@@ -9,13 +9,11 @@
 <body>
   <div data-navbar></div>
   <main class="container page">
-    <h1 class="mb-24">Wishlist</h1>
-    <div class="empty">
-      <div class="icon">♡</div>
-      <h2>Your wishlist is empty</h2>
-      <p>Browse the shop and save products for later.</p>
-      <a class="btn btn-primary" href="/pages/products.html">Shop products</a>
+    <div class="flex-between mb-24">
+      <h1>Wishlist</h1>
+      <span id="wishCount" class="muted"></span>
     </div>
+    <div id="wishlistWrap"></div>
   </main>
   <div data-footer></div>
 
@@ -26,5 +24,67 @@
   <script src="/js/checkout.js"></script>
   <script src="/js/account.js"></script>
   <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const wrap = document.getElementById("wishlistWrap");
+      const countEl = document.getElementById("wishCount");
+      render();
+
+      function render() {
+        if (!getUser()) {
+          wrap.innerHTML = `<div class="empty">
+            <div class="icon">🔒</div>
+            <h2>Please sign in</h2>
+            <p>You need an account to use the wishlist.</p>
+            <a class="btn btn-primary" href="/pages/login.html?redirect=/pages/wishlist.html">Sign in</a>
+          </div>`;
+          countEl.textContent = "";
+          return;
+        }
+
+        const ids = getWishlist();
+        const products = getProducts().filter(p => ids.includes(p.id));
+        countEl.textContent = `${products.length} item${products.length === 1 ? "" : "s"}`;
+
+        if (!products.length) {
+          wrap.innerHTML = `<div class="empty">
+            <div class="icon">♡</div>
+            <h2>Your wishlist is empty</h2>
+            <p>Tap the ♡ on any product to save it for later.</p>
+            <a class="btn btn-primary" href="/pages/products.html">Browse products</a>
+          </div>`;
+          return;
+        }
+
+        wrap.innerHTML = `<div class="grid grid-4">
+          ${products.map(p => `
+            <article class="product-card">
+              <a href="/pages/product.html?id=${p.id}" class="thumb">
+                <img src="${p.image}" alt="${p.name}" loading="lazy">
+              </a>
+              <div class="body">
+                <span class="cat-tag">${getCategoryName(p.category)}</span>
+                <h3><a href="/pages/product.html?id=${p.id}">${p.name}</a></h3>
+                <div class="price">${formatPrice(p.price)}</div>
+                <div class="flex gap-8 mt-8" style="flex-wrap:wrap">
+                  <button class="btn btn-primary btn-sm" data-add="${p.id}">Add to Cart</button>
+                  <button class="btn btn-outline btn-sm" data-remove="${p.id}">Remove</button>
+                </div>
+              </div>
+            </article>`).join("")}
+        </div>`;
+
+        wrap.querySelectorAll("[data-add]").forEach(btn => {
+          btn.onclick = () => addToCart(btn.dataset.add, 1);
+        });
+        wrap.querySelectorAll("[data-remove]").forEach(btn => {
+          btn.onclick = () => {
+            toggleWishlist(btn.dataset.remove);
+            render();
+          };
+        });
+      }
+    });
+  </script>
 </body>
 </html>
