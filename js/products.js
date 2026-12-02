@@ -3,17 +3,18 @@
 // ============================================================
 
 const SEED_USERS = [
-  { id: "u_admin",   name: "JDstore Admin",           email: "admin@jdstore.com",  password: "admin123",  role: "admin",  phone: "+234 800 000 0001", address: "Lagos, NG",  status: "active", createdAt: "2026-01-01" },
-  { id: "u_seller1", name: "Derick Supplies Ltd",     email: "seller@jdstore.com", password: "seller123", role: "seller", phone: "+234 800 000 0002", address: "Lagos, NG",  status: "active", createdAt: "2026-01-02" },
-  { id: "u_seller2", name: "Apex Retail & Materials", email: "apex@jdstore.com",   password: "seller123", role: "seller", phone: "+234 800 000 0003", address: "Abuja, NG",  status: "active", createdAt: "2026-01-03" },
-  { id: "u_buyer",   name: "John Derick",             email: "buyer@jdstore.com",  password: "buyer123",  role: "buyer",  phone: "+234 800 000 0004", address: "Lagos, NG",  status: "active", createdAt: "2026-01-04" },
+  { id: "u_admin",   name: "JDstore Admin",           email: "admin@jdstore.com",  password: "admin123",  role: "admin",  phone: "+234 800 000 0001", address: "Lagos, NG",  status: "active",  businessName: "", businessAddress: "", createdAt: "2026-01-01" },
+  { id: "u_seller1", name: "Derick Supplies Ltd",     email: "seller@jdstore.com", password: "seller123", role: "seller", phone: "+234 800 000 0002", address: "Lagos, NG",  status: "active",  businessName: "Derick Supplies Ltd",     businessAddress: "14 Trade Fair, Lagos",  createdAt: "2026-01-02" },
+  { id: "u_seller2", name: "Apex Retail & Materials", email: "apex@jdstore.com",   password: "seller123", role: "seller", phone: "+234 800 000 0003", address: "Abuja, NG",  status: "active",  businessName: "Apex Retail & Materials", businessAddress: "Wuse II, Abuja",        createdAt: "2026-01-03" },
+  { id: "u_seller3", name: "Chidi Electronics",       email: "chidi@jdstore.com",  password: "seller123", role: "seller", phone: "+234 800 000 0005", address: "Port Harcourt, NG", status: "pending", businessName: "Chidi Electronics Hub", businessAddress: "Aba Road, Port Harcourt", createdAt: "2026-11-28" },
+  { id: "u_buyer",   name: "John Derick",             email: "buyer@jdstore.com",  password: "buyer123",  role: "buyer",  phone: "+234 800 000 0004", address: "Lagos, NG",  status: "active",  businessName: "", businessAddress: "", createdAt: "2026-01-04" },
 ];
 
 const SEED_PRODUCTS = [
   // Electronics
-  { id: "p01", name: "Samsung Galaxy A15 (128GB)",       price: 185000, category: "electronics", sub: "Phones",            sellerId: "u_seller2", stock: 20,  image: "https://picsum.photos/seed/galaxy/400/300",     desc: "6.5\" AMOLED, 50MP camera, 5000mAh battery." },
+  { id: "p01", name: "Samsung Galaxy A15 (128GB)",       price: 185000, category: "electronics", sub: "Phones",            sellerId: "u_seller2", stock: 20,  image: "https://picsum.photos/seed/galaxy/400/300",     desc: "6.5-inch AMOLED, 50MP camera, 5000mAh battery." },
   { id: "p02", name: "HP Pavilion 15 Laptop",             price: 620000, category: "electronics", sub: "Laptops",           sellerId: "u_seller1", stock: 8,   image: "https://picsum.photos/seed/laptop/400/300",     desc: "Intel i5, 8GB RAM, 512GB SSD, Windows 11." },
-  { id: "p03", name: "32\" Smart LED TV",                 price: 145000, category: "electronics", sub: "TVs & Audio",       sellerId: "u_seller2", stock: 15,  image: "https://picsum.photos/seed/tv/400/300",         desc: "HD Smart TV with WiFi, Netflix, YouTube." },
+  { id: "p03", name: "32-inch Smart LED TV",              price: 145000, category: "electronics", sub: "TVs & Audio",       sellerId: "u_seller2", stock: 15,  image: "https://picsum.photos/seed/tv/400/300",         desc: "HD Smart TV with WiFi, Netflix, YouTube." },
   { id: "p04", name: "Wireless Earbuds Pro",              price: 22500,  category: "electronics", sub: "Accessories",       sellerId: "u_seller1", stock: 60,  image: "https://picsum.photos/seed/earbuds/400/300",    desc: "Bluetooth 5.3, noise cancellation, 24hr battery." },
 
   // Fashion
@@ -29,7 +30,7 @@ const SEED_PRODUCTS = [
   { id: "p12", name: "Wall Art Canvas (Set of 3)",        price: 18000,  category: "home",        sub: "Decor",             sellerId: "u_seller1", stock: 40,  image: "https://picsum.photos/seed/art/400/300",        desc: "Modern abstract prints, ready to hang." },
 
   // Building Materials
-  { id: "p13", name: "2.5mm Copper Cable (100m)",         price: 42000,  category: "building",    sub: "Electrical",        sellerId: "u_seller1", stock: 25,  image: "https://picsum.photos/seed/cable/400/300",      desc: "Pure copper, 2.5mm², 100m roll, PVC insulated." },
+  { id: "p13", name: "2.5mm Copper Cable (100m)",         price: 42000,  category: "building",    sub: "Electrical",        sellerId: "u_seller1", stock: 25,  image: "https://picsum.photos/seed/cable/400/300",      desc: "Pure copper, 2.5mm2, 100m roll, PVC insulated." },
   { id: "p14", name: "13A Double Wall Socket",            price: 3500,   category: "building",    sub: "Electrical",        sellerId: "u_seller2", stock: 120, image: "https://picsum.photos/seed/socket/400/300",     desc: "Standard 13A, durable plastic, easy install." },
   { id: "p15", name: "1000L Water Storage Tank",          price: 135000, category: "building",    sub: "Plumbing",          sellerId: "u_seller2", stock: 8,   image: "https://picsum.photos/seed/tank/400/300",       desc: "Food-grade plastic, UV resistant, 1000L." },
   { id: "p16", name: "60x60 Porcelain Floor Tile (Box)",  price: 9800,   category: "building",    sub: "Tiling & Flooring", sellerId: "u_seller1", stock: 200, image: "https://picsum.photos/seed/tile/400/300",       desc: "Polished porcelain, 4 tiles per box, 60x60cm." },

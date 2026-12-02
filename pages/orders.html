@@ -1,3 +1,69 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Orders | JDMarket</title><link rel="stylesheet" href="../css/style.css"></head>
-<body><header class="site-header"><div class="container nav"><a class="logo" href="../index.html">JD<span>Market</span></a><nav><a href="products.html">Shop</a><a href="account.html">Account</a><a href="cart.html">Cart <b id="cartCount">0</b></a></nav></div></header><main class="section"><div class="container"><div class="page-title"><p class="eyebrow">CUSTOMER AREA</p><h1>My orders</h1></div><div id="ordersList"></div></div></main><script src="../js/main.js"></script><script src="../js/account.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Orders — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div data-navbar></div>
+  <main class="container page">
+    <h1 class="mb-24">My Orders</h1>
+    <div id="ordersWrap"></div>
+  </main>
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const user = getUser();
+      const wrap = document.getElementById("ordersWrap");
+      if (!user) { location.href = "/pages/login.html?redirect=/pages/orders.html"; return; }
+
+      const orders = userOrders(user.id);
+      if (!orders.length) {
+        wrap.innerHTML = `<div class="empty">
+          <div class="icon">📦</div>
+          <h2>No orders yet</h2>
+          <p>Your completed orders will appear here.</p>
+          <a class="btn btn-primary" href="/pages/products.html">Start shopping</a>
+        </div>`;
+        return;
+      }
+
+      const statusBadge = (s) => {
+        const map = { pending: "warning", confirmed: "info", shipped: "info", delivered: "success", cancelled: "danger" };
+        return `<span class="badge badge-${map[s] || "neutral"}">${s}</span>`;
+      };
+
+      wrap.innerHTML = orders.map(o => `
+        <div class="card mb-16">
+          <div class="flex-between mb-16">
+            <div>
+              <strong>Order #${o.id}</strong><br>
+              <small class="muted">${new Date(o.createdAt).toLocaleDateString()}</small>
+            </div>
+            ${statusBadge(o.status)}
+          </div>
+          ${o.items.map(i => `
+            <div class="flex-between mb-8" style="font-size:0.9rem">
+              <span>${i.name} × ${i.qty}</span>
+              <strong>${formatPrice(i.price * i.qty)}</strong>
+            </div>`).join("")}
+          <div class="divider"></div>
+          <div class="flex-between">
+            <span class="muted">${o.paymentMethod}</span>
+            <strong class="price-lg">${formatPrice(o.total)}</strong>
+          </div>
+        </div>`).join("");
+    });
+  </script>
+</body>
+</html>

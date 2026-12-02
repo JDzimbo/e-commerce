@@ -1,3 +1,101 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>My Account | JDMarket</title><link rel="stylesheet" href="../css/style.css"></head>
-<body><header class="site-header"><div class="container nav"><a class="logo" href="../index.html">JD<span>Market</span></a><nav><a href="products.html">Shop</a><a href="orders.html">Orders</a><a href="wishlist.html">Wishlist</a></nav></div></header><main class="section"><div class="container"><div class="page-title"><p class="eyebrow">MY ACCOUNT</p><h1>Account dashboard</h1></div><div class="dashboard-grid"><a class="dash-card" href="orders.html">📦<h3>My orders</h3><p>View your order history.</p></a><a class="dash-card" href="wishlist.html">❤️<h3>Wishlist</h3><p>Saved products.</p></a><a class="dash-card" href="seller/dashboard.html">🏪<h3>Seller center</h3><p>Manage your seller store.</p></a></div></div></main><script src="../js/main.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Account — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div data-navbar></div>
+  <main class="container page">
+    <h1 class="mb-24">My Account</h1>
+    <div id="accountWrap"></div>
+  </main>
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const user = getUser();
+      const wrap = document.getElementById("accountWrap");
+      if (!user) { location.href = "/pages/login.html?redirect=/pages/account.html"; return; }
+
+      const myOrders = userOrders(user.id);
+
+      wrap.innerHTML = `
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:24px">
+          <div class="card">
+            <h3 class="mb-16">Profile</h3>
+            <form id="profileForm">
+              <div class="form-group"><label>Name</label>
+                <input name="name" class="form-control" value="${user.name}" required></div>
+              <div class="form-group"><label>Phone</label>
+                <input name="phone" class="form-control" value="${user.phone || ""}"></div>
+              <div class="form-group"><label>Address</label>
+                <input name="address" class="form-control" value="${user.address || ""}"></div>
+              <div class="form-group"><label>Email</label>
+                <input class="form-control" value="${user.email}" disabled></div>
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+            </form>
+            <div class="divider"></div>
+            <h3 class="mb-16">Change Password</h3>
+            <form id="pwForm">
+              <div class="form-group"><label>Current</label>
+                <input type="password" name="current" class="form-control" required></div>
+              <div class="form-group"><label>New</label>
+                <input type="password" name="next" class="form-control" required minlength="6"></div>
+              <button type="submit" class="btn btn-outline">Change Password</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3 class="mb-16">Quick Links</h3>
+            <div class="flex gap-8 mb-16" style="flex-wrap:wrap">
+              <a class="btn btn-ghost" href="/pages/orders.html">📦 My Orders (${myOrders.length})</a>
+              <a class="btn btn-ghost" href="/pages/wishlist.html">♡ Wishlist</a>
+              <a class="btn btn-ghost" href="/pages/cart.html">🛒 Cart</a>
+              ${user.role === "seller" ? `<a class="btn btn-ghost" href="/pages/seller/dashboard.html">🏪 Seller Center</a>` : ""}
+              ${user.role === "admin"  ? `<a class="btn btn-ghost" href="/pages/admin/dashboard.html">🛡️ Admin Panel</a>` : ""}
+            </div>
+            ${user.role === "buyer" ? `
+              <div class="divider"></div>
+              <h3 class="mb-8">Become a Seller</h3>
+              <p class="muted mb-16" style="font-size:0.9rem">Open your own store on JDstore.</p>
+              <button id="becomeSellerBtn" class="btn btn-secondary">Open Seller Account</button>
+            ` : ""}
+          </div>
+        </div>`;
+
+      document.getElementById("profileForm").onsubmit = (e) => {
+        e.preventDefault();
+        const f = e.target;
+        updateProfile({ name: f.name.value.trim(), phone: f.phone.value.trim(), address: f.address.value.trim() });
+        location.reload();
+      };
+
+      document.getElementById("pwForm").onsubmit = (e) => {
+        e.preventDefault();
+        const f = e.target;
+        try {
+          changePassword(f.current.value, f.next.value);
+          f.reset();
+        } catch (err) { toast(err.message, "error"); }
+      };
+
+      const sellerBtn = document.getElementById("becomeSellerBtn");
+      if (sellerBtn) {
+        sellerBtn.onclick = () => {
+          if (confirm("Convert your account to a seller account?")) becomeSeller({});
+        };
+      }
+    });
+  </script>
+</body>
+</html>

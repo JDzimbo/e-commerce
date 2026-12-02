@@ -1,7 +1,109 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Cart | JDMarket</title><link rel="stylesheet" href="../css/style.css"></head>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cart — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
 <body>
-<header class="site-header"><div class="container nav"><a class="logo" href="../index.html">JD<span>Market</span></a><form class="search" id="searchForm"><input id="searchInput" type="search" placeholder="Search products..."><button>Search</button></form><nav><a href="products.html">Shop</a><a href="wishlist.html">Wishlist</a><a href="login.html">Account</a><a class="cart-link" href="cart.html">Cart <b id="cartCount">0</b></a></nav></div></header>
-<main class="section"><div class="container"><div class="page-title"><p class="eyebrow">YOUR BAG</p><h1>Shopping cart</h1></div><div id="cartItems"></div><div id="cartSummary"></div></div></main>
-<footer class="footer"><div class="container footer-inner"><a class="logo" href="../index.html">JD<span>Market</span></a><a href="products.html">Continue shopping</a></div></footer>
-<script src="../js/main.js"></script><script src="../js/cart.js"></script></body></html>
+  <div data-navbar></div>
+  <main class="container page">
+    <h1 class="mb-24">Your Cart</h1>
+    <div id="cartWrap"></div>
+  </main>
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const wrap = document.getElementById("cartWrap");
+      render();
+
+      function render() {
+        if (!getUser()) {
+          wrap.innerHTML = `<div class="empty">
+            <div class="icon">🔒</div>
+            <h2>Please sign in</h2>
+            <p>You need an account to use the cart.</p>
+            <a class="btn btn-primary" href="/pages/login.html?redirect=/pages/cart.html">Sign in</a>
+          </div>`;
+          return;
+        }
+        const cart = getCart();
+        if (!cart.length) {
+          wrap.innerHTML = `<div class="empty">
+            <div class="icon">🛒</div>
+            <h2>Your cart is empty</h2>
+            <p>Add some products to get started.</p>
+            <a class="btn btn-primary" href="/pages/products.html">Shop products</a>
+          </div>`;
+          return;
+        }
+        const products = getProducts();
+        const rows = cart.map(c => {
+          const p = products.find(x => x.id === c.productId);
+          if (!p) return "";
+          return `
+            <div class="cart-row card mb-16 flex-between" data-id="${p.id}">
+              <div class="flex gap-16" style="align-items:center;flex:1;min-width:0">
+                <img src="${p.image}" alt="" style="width:80px;height:80px;object-fit:cover;border-radius:8px">
+                <div>
+                  <strong>${p.name}</strong><br>
+                  <small class="muted">${formatPrice(p.price)} each</small>
+                </div>
+              </div>
+              <div class="flex gap-8" style="align-items:center">
+                <input type="number" min="1" max="${p.stock}" value="${c.qty}" class="form-control qty-input" style="width:70px">
+                <strong style="min-width:90px;text-align:right">${formatPrice(p.price * c.qty)}</strong>
+                <button class="btn btn-danger btn-sm remove-btn">Remove</button>
+              </div>
+            </div>`;
+        }).join("");
+
+        const subtotal = cart.reduce((s, c) => {
+          const p = products.find(x => x.id === c.productId);
+          return s + (p ? p.price * c.qty : 0);
+        }, 0);
+        const delivery = subtotal >= CONFIG.FREE_DELIVERY_OVER ? 0 : CONFIG.DELIVERY_FEE;
+        const total = subtotal + delivery;
+
+        wrap.innerHTML = `
+          <div class="grid" style="grid-template-columns:1fr 340px;gap:24px">
+            <div>${rows}</div>
+            <div class="card" style="height:fit-content">
+              <h3 class="mb-16">Order Summary</h3>
+              <div class="flex-between mb-8"><span>Subtotal</span><strong>${formatPrice(subtotal)}</strong></div>
+              <div class="flex-between mb-8"><span>Delivery</span><span>${delivery === 0 ? "Free" : formatPrice(delivery)}</span></div>
+              <div class="divider"></div>
+              <div class="flex-between mb-16"><strong>Total</strong><strong class="price-lg">${formatPrice(total)}</strong></div>
+              <a class="btn btn-primary btn-block" href="/pages/checkout.html">Proceed to Checkout</a>
+            </div>
+          </div>`;
+
+        wrap.querySelectorAll(".qty-input").forEach(inp => {
+          inp.onchange = () => {
+            const id = inp.closest("[data-id]").dataset.id;
+            updateCartQty(id, Number(inp.value));
+            render();
+          };
+        });
+        wrap.querySelectorAll(".remove-btn").forEach(btn => {
+          btn.onclick = () => {
+            const id = btn.closest("[data-id]").dataset.id;
+            removeFromCart(id);
+            toast("Removed from cart", "info");
+            render();
+          };
+        });
+      }
+    });
+  </script>
+</body>
+</html>

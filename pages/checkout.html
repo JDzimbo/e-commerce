@@ -1,6 +1,114 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Checkout | JDMarket</title><link rel="stylesheet" href="../css/style.css"></head>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
 <body>
-<header class="site-header"><div class="container nav"><a class="logo" href="../index.html">JD<span>Market</span></a><nav><a href="products.html">Shop</a><a href="cart.html">Cart <b id="cartCount">0</b></a></nav></div></header>
-<main class="section"><div class="container checkout-grid"><section><p class="eyebrow">CHECKOUT</p><h1>Delivery information</h1><form id="checkoutForm" class="form-card"><label>Full name<input required name="name"></label><label>Phone number<input required name="phone"></label><label>Email<input required type="email" name="email"></label><label>Delivery address<textarea required name="address"></textarea></label><label>City<input required name="city"></label><label>Payment method<select name="payment"><option>Online payment</option><option>Cash on delivery (if available)</option></select></label><button class="btn primary full">Place order</button></form></section><aside id="checkoutSummary" class="summary-card"></aside></div></main>
-<script src="../js/main.js"></script><script src="../js/checkout.js"></script></body></html>
+  <div data-navbar></div>
+  <main class="container page">
+    <h1 class="mb-24">Checkout</h1>
+    <div id="checkoutWrap"></div>
+  </main>
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const wrap = document.getElementById("checkoutWrap");
+      const user = getUser();
+      if (!user) { location.href = "/pages/login.html?redirect=/pages/checkout.html"; return; }
+
+      const cart = getCart();
+      if (!cart.length) {
+        wrap.innerHTML = `<div class="empty">
+          <div class="icon">🛒</div>
+          <h2>Your cart is empty</h2>
+          <a class="btn btn-primary" href="/pages/products.html">Shop products</a>
+        </div>`;
+        return;
+      }
+
+      const products = getProducts();
+      const subtotal = cart.reduce((s, c) => {
+        const p = products.find(x => x.id === c.productId);
+        return s + (p ? p.price * c.qty : 0);
+      }, 0);
+      const delivery = subtotal >= CONFIG.FREE_DELIVERY_OVER ? 0 : CONFIG.DELIVERY_FEE;
+      const total = subtotal + delivery;
+
+      const lines = cart.map(c => {
+        const p = products.find(x => x.id === c.productId);
+        return p ? `<div class="flex-between mb-8">
+          <span>${p.name} × ${c.qty}</span>
+          <strong>${formatPrice(p.price * c.qty)}</strong>
+        </div>` : "";
+      }).join("");
+
+      wrap.innerHTML = `
+        <div class="grid" style="grid-template-columns:1fr 340px;gap:24px">
+          <form class="card" id="checkoutForm">
+            <h3 class="mb-16">Shipping Details</h3>
+            <div class="form-group">
+              <label>Full name</label>
+              <input name="name" class="form-control" value="${user.name}" required>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Phone</label>
+                <input name="phone" class="form-control" value="${user.phone || ""}" required>
+              </div>
+              <div class="form-group">
+                <label>City</label>
+                <input name="city" class="form-control" value="${user.address || ""}" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Delivery address</label>
+              <textarea name="address" class="form-control" required></textarea>
+            </div>
+            <div class="form-group">
+              <label>Payment method</label>
+              <input class="form-control" value="Pay on Delivery" disabled>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Place Order</button>
+          </form>
+
+          <div class="card" style="height:fit-content">
+            <h3 class="mb-16">Order Summary</h3>
+            ${lines}
+            <div class="divider"></div>
+            <div class="flex-between mb-8"><span>Subtotal</span><strong>${formatPrice(subtotal)}</strong></div>
+            <div class="flex-between mb-8"><span>Delivery</span><span>${delivery === 0 ? "Free" : formatPrice(delivery)}</span></div>
+            <div class="flex-between"><strong>Total</strong><strong class="price-lg">${formatPrice(total)}</strong></div>
+          </div>
+        </div>`;
+
+      document.getElementById("checkoutForm").onsubmit = (e) => {
+        e.preventDefault();
+        const f = e.target;
+        try {
+          const order = placeOrder({
+            name: f.name.value.trim(),
+            phone: f.phone.value.trim(),
+            city: f.city.value.trim(),
+            address: f.address.value.trim(),
+          });
+          toast("Order placed!", "success");
+          setTimeout(() => location.href = `/pages/order-confirmation.html?id=${order.id}`, 600);
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      };
+    });
+  </script>
+</body>
+</html>

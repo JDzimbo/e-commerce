@@ -9,10 +9,25 @@
 <body>
   <div class="auth-wrap">
     <div class="auth-card">
-      <h1>Create your account</h1>
-      <p class="sub">Join JDstore in seconds.</p>
+      <h1 id="signupTitle">Create your account</h1>
+      <p class="sub" id="signupSub">Join JDstore in seconds.</p>
 
       <form id="signupForm" novalidate>
+        <!-- Role picker -->
+        <div class="form-group">
+          <label>I want to:</label>
+          <div class="flex gap-8">
+            <label class="role-option" style="flex:1;cursor:pointer;padding:12px;border:1px solid var(--border);border-radius:12px;text-align:center">
+              <input type="radio" name="role" value="buyer" checked style="margin-right:6px">
+              🛒 Buy
+            </label>
+            <label class="role-option" style="flex:1;cursor:pointer;padding:12px;border:1px solid var(--border);border-radius:12px;text-align:center">
+              <input type="radio" name="role" value="seller" style="margin-right:6px">
+              🏪 Sell
+            </label>
+          </div>
+        </div>
+
         <div class="form-group">
           <label>Full name</label>
           <input name="name" class="form-control" required autocomplete="name">
@@ -25,6 +40,19 @@
           <label>Phone</label>
           <input name="phone" class="form-control" placeholder="+234 800 000 0000" required autocomplete="tel">
         </div>
+
+        <!-- Seller-only fields -->
+        <div id="sellerFields" class="hidden">
+          <div class="form-group">
+            <label>Business name</label>
+            <input name="businessName" class="form-control" placeholder="e.g. Derick Supplies Ltd">
+          </div>
+          <div class="form-group">
+            <label>Business address</label>
+            <textarea name="businessAddress" class="form-control" placeholder="Street, city, state"></textarea>
+          </div>
+        </div>
+
         <div class="form-row">
           <div class="form-group">
             <label>Password</label>
@@ -35,7 +63,8 @@
             <input type="password" name="confirm" class="form-control" required autocomplete="new-password">
           </div>
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Create account</button>
+
+        <button type="submit" class="btn btn-primary btn-block" id="submitBtn">Create account</button>
       </form>
 
       <p class="foot">Already have an account? <a href="/pages/login.html">Sign in</a></p>
@@ -50,22 +79,64 @@
   <script src="/js/main.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
-      document.getElementById("signupForm").addEventListener("submit", (e) => {
+      const form        = document.getElementById("signupForm");
+      const sellerDiv   = document.getElementById("sellerFields");
+      const title       = document.getElementById("signupTitle");
+      const sub         = document.getElementById("signupSub");
+      const submitBtn   = document.getElementById("submitBtn");
+      const roleRadios  = form.querySelectorAll('input[name="role"]');
+
+      // If URL says ?role=seller, pre-select seller
+      const paramRole = new URLSearchParams(location.search).get("role");
+      if (paramRole === "seller") {
+        form.querySelector('input[value="seller"]').checked = true;
+      }
+
+      function updateRoleUI() {
+        const role = form.querySelector('input[name="role"]:checked').value;
+        if (role === "seller") {
+          sellerDiv.classList.remove("hidden");
+          title.textContent = "Open a seller account";
+          sub.textContent   = "Start selling on JDstore. Your account will be reviewed by our team.";
+          submitBtn.textContent = "Apply to Sell";
+        } else {
+          sellerDiv.classList.add("hidden");
+          title.textContent = "Create your account";
+          sub.textContent   = "Join JDstore in seconds.";
+          submitBtn.textContent = "Create account";
+        }
+      }
+
+      roleRadios.forEach(r => r.addEventListener("change", updateRoleUI));
+      updateRoleUI();
+
+      form.addEventListener("submit", (e) => {
         e.preventDefault();
-        const f = e.target;
-        if (f.password.value !== f.confirm.value) {
+        if (form.password.value !== form.confirm.value) {
           toast("Passwords do not match", "error");
           return;
         }
+
+        const role = form.querySelector('input[name="role"]:checked').value;
+
         try {
           signup({
-            name: f.name.value.trim(),
-            email: f.email.value.trim(),
-            phone: f.phone.value.trim(),
-            password: f.password.value,
+            name:      form.name.value.trim(),
+            email:     form.email.value.trim(),
+            phone:     form.phone.value.trim(),
+            password:  form.password.value,
+            role,
+            businessName:    form.businessName?.value.trim() || "",
+            businessAddress: form.businessAddress?.value.trim() || "",
           });
-          toast("Account created 🎉", "success");
-          setTimeout(() => location.href = "/pages/account.html", 600);
+
+          if (role === "seller") {
+            toast("Application received — pending admin approval", "success", 3500);
+            setTimeout(() => location.href = "/pages/seller/dashboard.html", 900);
+          } else {
+            toast("Welcome to JDstore!", "success");
+            setTimeout(() => location.href = "/pages/account.html", 600);
+          }
         } catch (err) {
           toast(err.message, "error");
         }
