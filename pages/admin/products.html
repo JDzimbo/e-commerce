@@ -1,3 +1,135 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Product Management | JDMarket</title><link rel="stylesheet" href="../../css/style.css"></head>
-<body><header class="site-header"><div class="container nav"><a class="logo" href="../../index.html">JD<span>Market</span></a><nav><a href="dashboard.html">Dashboard</a><a href="products.html">Products</a><a href="orders.html">Orders</a><a href="sellers.html">Sellers</a><a href="customers.html">Customers</a></nav></div></header><main class="section"><div class="container"><div class="page-title"><p class="eyebrow">ADMIN</p><h1>Product Management</h1></div><div class='empty-state'><div>📦</div><h2>Product management</h2><p>Backend database integration will populate this area with real products.</p></div></div></main></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>All Products — JDstore Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div data-navbar></div>
+
+  <main class="container">
+    <div class="dash">
+      <aside class="sidebar">
+        <h3>Admin Panel</h3>
+        <a href="/pages/admin/dashboard.html">📊 Dashboard</a>
+        <a href="/pages/admin/sellers.html">🏪 Sellers</a>
+        <a href="/pages/admin/products.html" class="active">📦 Products</a>
+        <a href="/pages/admin/orders.html">🧾 Orders</a>
+        <a href="/pages/admin/customers.html">👥 Customers</a>
+      </aside>
+
+      <section class="dash-main" id="dashMain"></section>
+    </div>
+  </main>
+
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      if (!requireRole("admin")) return;
+
+      const mount = document.getElementById("dashMain");
+
+      function render() {
+        const products = getProducts();
+        const users = JSON.parse(localStorage.getItem("bm_users") || "[]");
+        const sellerName = (id) => {
+          const u = users.find(x => x.id === id);
+          return u ? (u.businessName || u.name) : "Unknown";
+        };
+
+        mount.innerHTML = `
+          <div class="flex-between mb-24">
+            <h1>All Products (${products.length})</h1>
+          </div>
+
+          <div class="card mb-24">
+            <div class="flex gap-16" style="flex-wrap:wrap;align-items:end">
+              <div class="form-group" style="flex:2;min-width:200px;margin:0">
+                <label>Search</label>
+                <input id="searchInput" class="form-control" placeholder="Search products…">
+              </div>
+              <div class="form-group" style="flex:1;min-width:160px;margin:0">
+                <label>Category</label>
+                <select id="catFilter" class="form-control">
+                  <option value="all">All Categories</option>
+                  ${CATEGORIES.map(c => `<option value="${c.slug}">${c.name}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="productsTable"></div>
+        `;
+
+        const tableMount = document.getElementById("productsTable");
+        const searchEl = document.getElementById("searchInput");
+        const catEl = document.getElementById("catFilter");
+
+        function drawTable() {
+          const q = searchEl.value.toLowerCase().trim();
+          const cat = catEl.value;
+          let list = getProducts();
+          if (cat !== "all") list = list.filter(p => p.category === cat);
+          if (q) list = list.filter(p =>
+            p.name.toLowerCase().includes(q) || (p.desc || "").toLowerCase().includes(q));
+
+          if (!list.length) {
+            tableMount.innerHTML = `<div class="empty"><div class="icon">📦</div><h2>No products found</h2></div>`;
+            return;
+          }
+
+          tableMount.innerHTML = `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Image</th><th>Name</th><th>Category</th><th>Seller</th><th>Price</th><th>Stock</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                  ${list.map(p => `
+                    <tr data-id="${p.id}">
+                      <td><img src="${p.image}" alt="" style="width:50px;height:50px;object-fit:cover;border-radius:6px"></td>
+                      <td><strong>${p.name}</strong></td>
+                      <td>${getCategoryName(p.category)}</td>
+                      <td><small>${sellerName(p.sellerId)}</small></td>
+                      <td>${formatPrice(p.price)}</td>
+                      <td>${p.stock > 0 ? p.stock : `<span class="badge badge-danger">Out</span>`}</td>
+                      <td>
+                        <a href="/pages/product.html?id=${p.id}" class="btn btn-outline btn-sm">View</a>
+                        <button class="btn btn-danger btn-sm" data-delete="${p.id}">Delete</button>
+                      </td>
+                    </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>`;
+
+          tableMount.querySelectorAll("[data-delete]").forEach(btn => {
+            btn.onclick = () => {
+              if (confirm("Delete this product permanently?")) {
+                deleteProduct(btn.dataset.delete);
+                toast("Product deleted", "info");
+                drawTable();
+              }
+            };
+          });
+        }
+
+        searchEl.addEventListener("input", drawTable);
+        catEl.addEventListener("change", drawTable);
+        drawTable();
+      }
+
+      render();
+    });
+  </script>
+</body>
+</html>

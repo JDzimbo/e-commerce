@@ -1,3 +1,127 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Seller Management | JDMarket</title><link rel="stylesheet" href="../../css/style.css"></head>
-<body><header class="site-header"><div class="container nav"><a class="logo" href="../../index.html">JD<span>Market</span></a><nav><a href="dashboard.html">Dashboard</a><a href="products.html">Products</a><a href="orders.html">Orders</a><a href="sellers.html">Sellers</a><a href="customers.html">Customers</a></nav></div></header><main class="section"><div class="container"><div class="page-title"><p class="eyebrow">ADMIN</p><h1>Seller Management</h1></div><div class='empty-state'><div>🏪</div><h2>Seller management</h2><p>Approve sellers, review stores and manage commissions from here.</p></div></div></main></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sellers — JDstore Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div data-navbar></div>
+
+  <main class="container">
+    <div class="dash">
+      <aside class="sidebar">
+        <h3>Admin Panel</h3>
+        <a href="/pages/admin/dashboard.html">📊 Dashboard</a>
+        <a href="/pages/admin/sellers.html" class="active">🏪 Sellers</a>
+        <a href="/pages/admin/products.html">📦 Products</a>
+        <a href="/pages/admin/orders.html">🧾 Orders</a>
+        <a href="/pages/admin/customers.html">👥 Customers</a>
+      </aside>
+
+      <section class="dash-main" id="dashMain"></section>
+    </div>
+  </main>
+
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      if (!requireRole("admin")) return;
+
+      const mount = document.getElementById("dashMain");
+
+      function render() {
+        const users = JSON.parse(localStorage.getItem("bm_users") || "[]");
+        const sellers = users.filter(u => u.role === "seller");
+        const pending = sellers.filter(s => s.status === "pending");
+        const active  = sellers.filter(s => s.status === "active");
+        const suspended = sellers.filter(s => s.status === "suspended");
+
+        const rowFor = (s) => {
+          const productCount = getProducts().filter(p => p.sellerId === s.id).length;
+          const badge = s.status === "active" ? "success"
+                      : s.status === "pending" ? "warning" : "danger";
+          const actions = s.status === "pending"
+            ? `<button class="btn btn-primary btn-sm" data-approve="${s.id}">✓ Approve</button>
+               <button class="btn btn-danger btn-sm" data-suspend="${s.id}">Reject</button>`
+            : s.status === "active"
+              ? `<button class="btn btn-outline btn-sm" data-suspend="${s.id}">Suspend</button>`
+              : `<button class="btn btn-primary btn-sm" data-approve="${s.id}">Reactivate</button>`;
+          return `
+            <tr>
+              <td>
+                <strong>${s.businessName || s.name}</strong><br>
+                <small class="muted">${s.name} · ${s.email}</small>
+              </td>
+              <td>${s.phone || "—"}</td>
+              <td><small>${s.businessAddress || "—"}</small></td>
+              <td>${productCount}</td>
+              <td><span class="badge badge-${badge}">${s.status}</span></td>
+              <td style="white-space:nowrap">${actions}</td>
+            </tr>`;
+        };
+
+        mount.innerHTML = `
+          <h1>Sellers (${sellers.length})</h1>
+          <p class="muted mb-24">${active.length} active · ${pending.length} pending · ${suspended.length} suspended</p>
+
+          ${pending.length ? `
+            <h2 class="mb-16" style="color:var(--warning)">⏳ Pending Approval (${pending.length})</h2>
+            <div class="table-wrap mb-24">
+              <table>
+                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Products</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>${pending.map(rowFor).join("")}</tbody>
+              </table>
+            </div>` : ""}
+
+          <h2 class="mb-16">Active Sellers (${active.length})</h2>
+          ${active.length ? `
+            <div class="table-wrap mb-24">
+              <table>
+                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Products</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>${active.map(rowFor).join("")}</tbody>
+              </table>
+            </div>` : `<p class="muted">No active sellers.</p>`}
+
+          ${suspended.length ? `
+            <h2 class="mb-16" style="color:var(--danger)">Suspended (${suspended.length})</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Products</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>${suspended.map(rowFor).join("")}</tbody>
+              </table>
+            </div>` : ""}
+        `;
+
+        mount.querySelectorAll("[data-approve]").forEach(btn => {
+          btn.onclick = () => {
+            approveSeller(btn.dataset.approve);
+            toast("Seller approved", "success");
+            render();
+          };
+        });
+        mount.querySelectorAll("[data-suspend]").forEach(btn => {
+          btn.onclick = () => {
+            if (confirm("Suspend this seller? They won't be able to list products.")) {
+              suspendSeller(btn.dataset.suspend);
+              toast("Seller suspended", "info");
+              render();
+            }
+          };
+        });
+      }
+
+      render();
+    });
+  </script>
+</body>
+</html>

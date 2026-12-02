@@ -1,3 +1,117 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Admin Dashboard | JDMarket</title><link rel="stylesheet" href="../../css/style.css"></head>
-<body><header class="site-header"><div class="container nav"><a class="logo" href="../../index.html">JD<span>Market</span></a><nav><a href="dashboard.html">Dashboard</a><a href="products.html">Products</a><a href="orders.html">Orders</a><a href="sellers.html">Sellers</a><a href="customers.html">Customers</a></nav></div></header><main class="section"><div class="container"><div class="page-title"><p class="eyebrow">ADMIN</p><h1>Admin Dashboard</h1></div><div class='stats'><div><b>0</b><span>Customers</span></div><div><b>0</b><span>Sellers</span></div><div><b>0</b><span>Orders</span></div><div><b>₦0</b><span>Revenue</span></div></div><div class='dashboard-grid'><a class='dash-card' href='products.html'>📦<h3>Products</h3><p>Manage marketplace listings.</p></a><a class='dash-card' href='orders.html'>🧾<h3>Orders</h3><p>Review and update orders.</p></a><a class='dash-card' href='sellers.html'>🏪<h3>Sellers</h3><p>Manage seller accounts.</p></a><a class='dash-card' href='customers.html'>👥<h3>Customers</h3><p>Manage customer accounts.</p></a></div></div></main></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard — JDstore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div data-navbar></div>
+
+  <main class="container">
+    <div class="dash">
+      <aside class="sidebar">
+        <h3>Admin Panel</h3>
+        <a href="/pages/admin/dashboard.html" class="active">📊 Dashboard</a>
+        <a href="/pages/admin/sellers.html">🏪 Sellers</a>
+        <a href="/pages/admin/products.html">📦 Products</a>
+        <a href="/pages/admin/orders.html">🧾 Orders</a>
+        <a href="/pages/admin/customers.html">👥 Customers</a>
+      </aside>
+
+      <section class="dash-main" id="dashMain"></section>
+    </div>
+  </main>
+
+  <div data-footer></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/products.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      if (!requireRole("admin")) return;
+
+      const mount = document.getElementById("dashMain");
+      const users = JSON.parse(localStorage.getItem("bm_users") || "[]");
+      const products = getProducts();
+      const orders = getOrders();
+
+      const buyers    = users.filter(u => u.role === "buyer");
+      const sellers   = users.filter(u => u.role === "seller");
+      const pending   = sellers.filter(s => s.status === "pending");
+      const revenue   = orders.filter(o => o.status !== "cancelled")
+                              .reduce((s, o) => s + o.total, 0);
+
+      mount.innerHTML = `
+        <h1>Admin Dashboard</h1>
+        <p class="muted mb-24">Overview of your marketplace.</p>
+
+        ${pending.length ? `
+          <div class="card mb-24" style="background:#fdf3dd;border-color:#f5d78e">
+            <div class="flex-between">
+              <div>
+                <h3 style="color:var(--warning)">⏳ ${pending.length} seller${pending.length > 1 ? "s" : ""} awaiting approval</h3>
+                <p class="muted mt-8">Review and approve to let them start selling.</p>
+              </div>
+              <a href="/pages/admin/sellers.html" class="btn btn-primary">Review Now</a>
+            </div>
+          </div>` : ""}
+
+        <div class="stat-grid">
+          <div class="stat-card"><div class="label">Buyers</div><div class="value">${buyers.length}</div></div>
+          <div class="stat-card"><div class="label">Sellers</div><div class="value">${sellers.length}</div></div>
+          <div class="stat-card"><div class="label">Products</div><div class="value">${products.length}</div></div>
+          <div class="stat-card"><div class="label">Orders</div><div class="value">${orders.length}</div></div>
+          <div class="stat-card"><div class="label">Revenue</div><div class="value">${formatPrice(revenue)}</div></div>
+        </div>
+
+        <h2 class="mt-24 mb-16">Quick Actions</h2>
+        <div class="grid grid-4">
+          <a class="card text-center" href="/pages/admin/sellers.html" style="text-decoration:none;color:inherit">
+            <div style="font-size:2rem">🏪</div><h3 class="mt-8">Sellers</h3>
+            <p class="muted" style="font-size:0.85rem">Approve or suspend</p>
+          </a>
+          <a class="card text-center" href="/pages/admin/products.html" style="text-decoration:none;color:inherit">
+            <div style="font-size:2rem">📦</div><h3 class="mt-8">Products</h3>
+            <p class="muted" style="font-size:0.85rem">All listings</p>
+          </a>
+          <a class="card text-center" href="/pages/admin/orders.html" style="text-decoration:none;color:inherit">
+            <div style="font-size:2rem">🧾</div><h3 class="mt-8">Orders</h3>
+            <p class="muted" style="font-size:0.85rem">All customer orders</p>
+          </a>
+          <a class="card text-center" href="/pages/admin/customers.html" style="text-decoration:none;color:inherit">
+            <div style="font-size:2rem">👥</div><h3 class="mt-8">Customers</h3>
+            <p class="muted" style="font-size:0.85rem">All buyers</p>
+          </a>
+        </div>
+
+        ${orders.length ? `
+          <h2 class="mt-24 mb-16">Recent Orders</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Order</th><th>Buyer</th><th>Date</th><th>Total</th><th>Status</th></tr></thead>
+              <tbody>
+                ${orders.slice(0, 8).map(o => {
+                  const buyer = users.find(u => u.id === o.userId);
+                  return `<tr>
+                    <td><strong>${o.id}</strong></td>
+                    <td>${buyer ? buyer.name : "—"}</td>
+                    <td>${new Date(o.createdAt).toLocaleDateString()}</td>
+                    <td>${formatPrice(o.total)}</td>
+                    <td><span class="badge badge-${o.status === "delivered" ? "success" : o.status === "pending" ? "warning" : "info"}">${o.status}</span></td>
+                  </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>` : ""}
+      `;
+    });
+  </script>
+</body>
+</html>
