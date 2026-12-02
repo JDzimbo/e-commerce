@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Products — JDstore</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="../../css/style.css">
 </head>
 <body>
   <div data-navbar></div>
@@ -13,11 +13,11 @@
     <div class="dash">
       <aside class="sidebar">
         <h3>Seller Center</h3>
-        <a href="/pages/seller/dashboard.html">📊 Dashboard</a>
-        <a href="/pages/seller/products.html" class="active">📦 My Products</a>
-        <a href="/pages/seller/add-product.html">➕ Add Product</a>
-        <a href="/pages/seller/orders.html">🧾 Orders</a>
-        <a href="/pages/account.html">👤 Account</a>
+        <a href="dashboard.html">📊 Dashboard</a>
+        <a href="products.html" class="active">📦 My Products</a>
+        <a href="add-product.html">➕ Add Product</a>
+        <a href="orders.html">🧾 Orders</a>
+        <a href="../account.html">👤 Account</a>
       </aside>
 
       <section class="dash-main" id="dashMain"></section>
@@ -26,13 +26,13 @@
 
   <div data-footer></div>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/cart.js"></script>
-  <script src="/js/products.js"></script>
-  <script src="/js/checkout.js"></script>
-  <script src="/js/account.js"></script>
-  <script src="/js/main.js"></script>
+  <script src="../../js/config.js"></script>
+  <script src="../../js/auth.js"></script>
+  <script src="../../js/cart.js"></script>
+  <script src="../../js/products.js"></script>
+  <script src="../../js/checkout.js"></script>
+  <script src="../../js/account.js"></script>
+  <script src="../../js/main.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       if (!requireRole("seller")) return;
@@ -47,13 +47,13 @@
           mount.innerHTML = `
             <div class="flex-between mb-24">
               <h1>My Products</h1>
-              <a href="/pages/seller/add-product.html" class="btn btn-primary">➕ Add Product</a>
+              <a href="add-product.html" class="btn btn-primary">➕ Add Product</a>
             </div>
             <div class="empty">
               <div class="icon">📦</div>
               <h2>No products yet</h2>
               <p>List your first product to start selling.</p>
-              <a class="btn btn-primary" href="/pages/seller/add-product.html">Add Product</a>
+              <a class="btn btn-primary" href="add-product.html">Add Product</a>
             </div>`;
           return;
         }
@@ -61,7 +61,7 @@
         mount.innerHTML = `
           <div class="flex-between mb-24">
             <h1>My Products (${products.length})</h1>
-            <a href="/pages/seller/add-product.html" class="btn btn-primary">➕ Add Product</a>
+            <a href="add-product.html" class="btn btn-primary">➕ Add Product</a>
           </div>
           <div class="table-wrap">
             <table>
@@ -77,8 +77,8 @@
                     <td>${formatPrice(p.price)}</td>
                     <td>${p.stock > 0 ? p.stock : `<span class="badge badge-danger">Out</span>`}</td>
                    <td>
-  <a href="/pages/product.html?id=${p.id}" class="btn btn-outline btn-sm">View</a>
-  <a href="/pages/seller/add-product.html?edit=${p.id}" class="btn btn-ghost btn-sm">Edit</a>
+  <a href="../product.html?id=${p.id}" class="btn btn-outline btn-sm">View</a>
+  <a href="add-product.html?edit=${p.id}" class="btn btn-ghost btn-sm">Edit</a>
   <button class="btn btn-danger btn-sm" data-delete="${p.id}">Delete</button>
 </td>
                   </tr>`).join("")}

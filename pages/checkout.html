@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Checkout — JDstore</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="../css/style.css">
 </head>
 <body>
   <div data-navbar></div>
@@ -14,25 +14,25 @@
   </main>
   <div data-footer></div>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/cart.js"></script>
-  <script src="/js/products.js"></script>
-  <script src="/js/checkout.js"></script>
-  <script src="/js/account.js"></script>
-  <script src="/js/main.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/cart.js"></script>
+  <script src="../js/products.js"></script>
+  <script src="../js/checkout.js"></script>
+  <script src="../js/account.js"></script>
+  <script src="../js/main.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const wrap = document.getElementById("checkoutWrap");
       const user = getUser();
-      if (!user) { location.href = "/pages/login.html?redirect=/pages/checkout.html"; return; }
+      if (!user) { location.href = "login.html?redirect=/pages/checkout.html"; return; }
 
       const cart = getCart();
       if (!cart.length) {
         wrap.innerHTML = `<div class="empty">
           <div class="icon">🛒</div>
           <h2>Your cart is empty</h2>
-          <a class="btn btn-primary" href="/pages/products.html">Shop products</a>
+          <a class="btn btn-primary" href="products.html">Shop products</a>
         </div>`;
         return;
       }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JDstore — Everything you need, delivered.</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <div data-navbar></div>
@@ -16,8 +16,8 @@
         <h1>Everything you need,<br>delivered to your door.</h1>
         <p>Shop electronics, fashion, home goods, building materials, solar and more — from trusted sellers across Nigeria.</p>
         <div class="flex gap-8">
-          <a href="/pages/products.html" class="btn btn-primary">Start Shopping</a>
-          <a href="/pages/signup.html?role=seller" class="btn btn-outline">Become a Seller</a>
+          <a href="pages/products.html" class="btn btn-primary">Start Shopping</a>
+          <a href="pages/signup.html?role=seller" class="btn btn-outline">Become a Seller</a>
         </div>
       </div>
       <div style="font-size:8rem;text-align:center;">🛒</div>
@@ -26,14 +26,14 @@
     <!-- Categories -->
     <div class="section-head">
       <h2>Shop by Category</h2>
-      <a href="/pages/products.html">View all →</a>
+      <a href="pages/products.html">View all →</a>
     </div>
     <div class="cat-grid" id="categoryGrid"></div>
 
     <!-- Featured products -->
     <div class="section-head">
       <h2>Popular Products</h2>
-      <a href="/pages/products.html">Browse all →</a>
+      <a href="pages/products.html">Browse all →</a>
     </div>
     <div class="grid grid-4" id="featuredGrid"></div>
 
@@ -64,19 +64,19 @@
 
   <div data-footer></div>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/cart.js"></script>
-  <script src="/js/products.js"></script>
-  <script src="/js/checkout.js"></script>
-  <script src="/js/account.js"></script>
-  <script src="/js/main.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/products.js"></script>
+  <script src="js/checkout.js"></script>
+  <script src="js/account.js"></script>
+  <script src="js/main.js"></script>
 
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       // Category grid
       document.getElementById("categoryGrid").innerHTML = CATEGORIES.map(c => `
-        <a class="cat-card" href="/pages/products.html?cat=${c.slug}">
+        <a class="cat-card" href="pages/products.html?cat=${c.slug}">
           <div class="icon">${c.icon}</div>
           <div class="name">${c.name}</div>
         </a>`).join("");

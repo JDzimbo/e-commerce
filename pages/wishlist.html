@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Wishlist — JDstore</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="../css/style.css">
 </head>
 <body>
   <div data-navbar></div>
@@ -17,13 +17,13 @@
   </main>
   <div data-footer></div>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/cart.js"></script>
-  <script src="/js/products.js"></script>
-  <script src="/js/checkout.js"></script>
-  <script src="/js/account.js"></script>
-  <script src="/js/main.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/cart.js"></script>
+  <script src="../js/products.js"></script>
+  <script src="../js/checkout.js"></script>
+  <script src="../js/account.js"></script>
+  <script src="../js/main.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const wrap = document.getElementById("wishlistWrap");
@@ -36,7 +36,7 @@
             <div class="icon">🔒</div>
             <h2>Please sign in</h2>
             <p>You need an account to use the wishlist.</p>
-            <a class="btn btn-primary" href="/pages/login.html?redirect=/pages/wishlist.html">Sign in</a>
+            <a class="btn btn-primary" href="login.html?redirect=/pages/wishlist.html">Sign in</a>
           </div>`;
           countEl.textContent = "";
           return;
@@ -51,7 +51,7 @@
             <div class="icon">♡</div>
             <h2>Your wishlist is empty</h2>
             <p>Tap the ♡ on any product to save it for later.</p>
-            <a class="btn btn-primary" href="/pages/products.html">Browse products</a>
+            <a class="btn btn-primary" href="products.html">Browse products</a>
           </div>`;
           return;
         }
@@ -59,12 +59,12 @@
         wrap.innerHTML = `<div class="grid grid-4">
           ${products.map(p => `
             <article class="product-card">
-              <a href="/pages/product.html?id=${p.id}" class="thumb">
+              <a href="product.html?id=${p.id}" class="thumb">
                 <img src="${p.image}" alt="${p.name}" loading="lazy">
               </a>
               <div class="body">
                 <span class="cat-tag">${getCategoryName(p.category)}</span>
-                <h3><a href="/pages/product.html?id=${p.id}">${p.name}</a></h3>
+                <h3><a href="product.html?id=${p.id}">${p.name}</a></h3>
                 <div class="price">${formatPrice(p.price)}</div>
                 <div class="flex gap-8 mt-8" style="flex-wrap:wrap">
                   <button class="btn btn-primary btn-sm" data-add="${p.id}">Add to Cart</button>

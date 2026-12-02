@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Account — JDstore</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="../css/style.css">
 </head>
 <body>
   <div data-navbar></div>
@@ -14,18 +14,18 @@
   </main>
   <div data-footer></div>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/cart.js"></script>
-  <script src="/js/products.js"></script>
-  <script src="/js/checkout.js"></script>
-  <script src="/js/account.js"></script>
-  <script src="/js/main.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/cart.js"></script>
+  <script src="../js/products.js"></script>
+  <script src="../js/checkout.js"></script>
+  <script src="../js/account.js"></script>
+  <script src="../js/main.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const user = getUser();
       const wrap = document.getElementById("accountWrap");
-      if (!user) { location.href = "/pages/login.html?redirect=/pages/account.html"; return; }
+      if (!user) { location.href = "login.html?redirect=/pages/account.html"; return; }
 
       const myOrders = userOrders(user.id);
 
@@ -58,11 +58,11 @@
           <div class="card">
             <h3 class="mb-16">Quick Links</h3>
             <div class="flex gap-8 mb-16" style="flex-wrap:wrap">
-              <a class="btn btn-ghost" href="/pages/orders.html">📦 My Orders (${myOrders.length})</a>
-              <a class="btn btn-ghost" href="/pages/wishlist.html">♡ Wishlist</a>
-              <a class="btn btn-ghost" href="/pages/cart.html">🛒 Cart</a>
-              ${user.role === "seller" ? `<a class="btn btn-ghost" href="/pages/seller/dashboard.html">🏪 Seller Center</a>` : ""}
-              ${user.role === "admin"  ? `<a class="btn btn-ghost" href="/pages/admin/dashboard.html">🛡️ Admin Panel</a>` : ""}
+              <a class="btn btn-ghost" href="orders.html">📦 My Orders (${myOrders.length})</a>
+              <a class="btn btn-ghost" href="wishlist.html">♡ Wishlist</a>
+              <a class="btn btn-ghost" href="cart.html">🛒 Cart</a>
+              ${user.role === "seller" ? `<a class="btn btn-ghost" href="seller/dashboard.html">🏪 Seller Center</a>` : ""}
+              ${user.role === "admin"  ? `<a class="btn btn-ghost" href="admin/dashboard.html">🛡️ Admin Panel</a>` : ""}
             </div>
             ${user.role === "buyer" ? `
               <div class="divider"></div>

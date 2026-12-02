@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Add Product — JDstore</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="../../css/style.css">
 </head>
 <body>
   <div data-navbar></div>
@@ -13,11 +13,11 @@
     <div class="dash">
       <aside class="sidebar">
         <h3>Seller Center</h3>
-        <a href="/pages/seller/dashboard.html">📊 Dashboard</a>
-        <a href="/pages/seller/products.html">📦 My Products</a>
-        <a href="/pages/seller/add-product.html" class="active">➕ Add Product</a>
-        <a href="/pages/seller/orders.html">🧾 Orders</a>
-        <a href="/pages/account.html">👤 Account</a>
+        <a href="dashboard.html">📊 Dashboard</a>
+        <a href="products.html">📦 My Products</a>
+        <a href="add-product.html" class="active">➕ Add Product</a>
+        <a href="orders.html">🧾 Orders</a>
+        <a href="../account.html">👤 Account</a>
       </aside>
 
       <section class="dash-main" id="dashMain"></section>
@@ -26,13 +26,13 @@
 
   <div data-footer></div>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/cart.js"></script>
-  <script src="/js/products.js"></script>
-  <script src="/js/checkout.js"></script>
-  <script src="/js/account.js"></script>
-  <script src="/js/main.js"></script>
+  <script src="../../js/config.js"></script>
+  <script src="../../js/auth.js"></script>
+  <script src="../../js/cart.js"></script>
+  <script src="../../js/products.js"></script>
+  <script src="../../js/checkout.js"></script>
+  <script src="../../js/account.js"></script>
+  <script src="../../js/main.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       if (!requireRole("seller")) return;
@@ -47,7 +47,7 @@
           <div class="card mt-24" style="background:#fdf3dd;border-color:#f5d78e">
             <h3 style="color:var(--warning)">⏳ Awaiting Approval</h3>
             <p class="muted mt-8">You can add products once an admin approves your seller account.</p>
-            <a class="btn btn-outline mt-16" href="/pages/seller/dashboard.html">← Back to Dashboard</a>
+            <a class="btn btn-outline mt-16" href="dashboard.html">← Back to Dashboard</a>
           </div>`;
         return;
       }
@@ -56,7 +56,7 @@
       const editId = new URLSearchParams(location.search).get("edit");
       const editing = editId ? getProduct(editId) : null;
       if (editId && (!editing || editing.sellerId !== user.id)) {
-        mount.innerHTML = `<div class="empty"><div class="icon">❌</div><h2>Product not found</h2><a class="btn btn-primary" href="/pages/seller/products.html">Back to My Products</a></div>`;
+        mount.innerHTML = `<div class="empty"><div class="icon">❌</div><h2>Product not found</h2><a class="btn btn-primary" href="products.html">Back to My Products</a></div>`;
         return;
       }
 
@@ -107,7 +107,7 @@
 
           <div class="flex gap-8 mt-16">
             <button type="submit" class="btn btn-primary">${editing ? "Save Changes" : "Save Product"}</button>
-            <a href="/pages/seller/products.html" class="btn btn-outline">Cancel</a>
+            <a href="products.html" class="btn btn-outline">Cancel</a>
           </div>
         </form>
       `;

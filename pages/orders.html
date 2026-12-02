@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Orders — JDstore</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="../css/style.css">
 </head>
 <body>
   <div data-navbar></div>
@@ -14,18 +14,18 @@
   </main>
   <div data-footer></div>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/cart.js"></script>
-  <script src="/js/products.js"></script>
-  <script src="/js/checkout.js"></script>
-  <script src="/js/account.js"></script>
-  <script src="/js/main.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/cart.js"></script>
+  <script src="../js/products.js"></script>
+  <script src="../js/checkout.js"></script>
+  <script src="../js/account.js"></script>
+  <script src="../js/main.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const user = getUser();
       const wrap = document.getElementById("ordersWrap");
-      if (!user) { location.href = "/pages/login.html?redirect=/pages/orders.html"; return; }
+      if (!user) { location.href = "login.html?redirect=/pages/orders.html"; return; }
 
       const orders = userOrders(user.id);
       if (!orders.length) {
@@ -33,7 +33,7 @@
           <div class="icon">📦</div>
           <h2>No orders yet</h2>
           <p>Your completed orders will appear here.</p>
-          <a class="btn btn-primary" href="/pages/products.html">Start shopping</a>
+          <a class="btn btn-primary" href="products.html">Start shopping</a>
         </div>`;
         return;
       }

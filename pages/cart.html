@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cart — JDstore</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="../css/style.css">
 </head>
 <body>
   <div data-navbar></div>
@@ -14,13 +14,13 @@
   </main>
   <div data-footer></div>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/cart.js"></script>
-  <script src="/js/products.js"></script>
-  <script src="/js/checkout.js"></script>
-  <script src="/js/account.js"></script>
-  <script src="/js/main.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/cart.js"></script>
+  <script src="../js/products.js"></script>
+  <script src="../js/checkout.js"></script>
+  <script src="../js/account.js"></script>
+  <script src="../js/main.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const wrap = document.getElementById("cartWrap");
@@ -32,7 +32,7 @@
             <div class="icon">🔒</div>
             <h2>Please sign in</h2>
             <p>You need an account to use the cart.</p>
-            <a class="btn btn-primary" href="/pages/login.html?redirect=/pages/cart.html">Sign in</a>
+            <a class="btn btn-primary" href="login.html?redirect=/pages/cart.html">Sign in</a>
           </div>`;
           return;
         }
@@ -42,7 +42,7 @@
             <div class="icon">🛒</div>
             <h2>Your cart is empty</h2>
             <p>Add some products to get started.</p>
-            <a class="btn btn-primary" href="/pages/products.html">Shop products</a>
+            <a class="btn btn-primary" href="products.html">Shop products</a>
           </div>`;
           return;
         }
@@ -83,7 +83,7 @@
               <div class="flex-between mb-8"><span>Delivery</span><span>${delivery === 0 ? "Free" : formatPrice(delivery)}</span></div>
               <div class="divider"></div>
               <div class="flex-between mb-16"><strong>Total</strong><strong class="price-lg">${formatPrice(total)}</strong></div>
-              <a class="btn btn-primary btn-block" href="/pages/checkout.html">Proceed to Checkout</a>
+              <a class="btn btn-primary btn-block" href="checkout.html">Proceed to Checkout</a>
             </div>
           </div>`;
 

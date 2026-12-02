@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign up — JDstore</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="../css/style.css">
 </head>
 <body>
   <div class="auth-wrap">
@@ -67,16 +67,16 @@
         <button type="submit" class="btn btn-primary btn-block" id="submitBtn">Create account</button>
       </form>
 
-      <p class="foot">Already have an account? <a href="/pages/login.html">Sign in</a></p>
-      <p class="foot"><a href="/index.html">← Back to store</a></p>
+      <p class="foot">Already have an account? <a href="login.html">Sign in</a></p>
+      <p class="foot"><a href="../index.html">← Back to store</a></p>
     </div>
   </div>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/cart.js"></script>
-  <script src="/js/products.js"></script>
-  <script src="/js/main.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/cart.js"></script>
+  <script src="../js/products.js"></script>
+  <script src="../js/main.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const form        = document.getElementById("signupForm");
@@ -132,10 +132,10 @@
 
           if (role === "seller") {
             toast("Application received — pending admin approval", "success", 3500);
-            setTimeout(() => location.href = "/pages/seller/dashboard.html", 900);
+            setTimeout(() => location.href = "seller/dashboard.html", 900);
           } else {
             toast("Welcome to JDstore!", "success");
-            setTimeout(() => location.href = "/pages/account.html", 600);
+            setTimeout(() => location.href = "account.html", 600);
           }
         } catch (err) {
           toast(err.message, "error");
