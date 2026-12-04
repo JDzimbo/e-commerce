@@ -11,9 +11,8 @@
 
   <main class="container page">
     <h1 style="margin-bottom:8px">Shop Products</h1>
-    <p class="muted mb-24" id="resultCount"></p>
+    <p class="muted mb-24" id="resultCount">Loading...</p>
 
-    <!-- Filters -->
     <div class="card mb-24">
       <div class="flex gap-16" style="flex-wrap:wrap;align-items:end;">
         <div class="form-group" style="flex:2;min-width:200px;margin:0">
@@ -36,22 +35,26 @@
       </div>
     </div>
 
-    <!-- Grid -->
     <div class="grid grid-4" id="productsGrid"></div>
   </main>
 
   <div data-footer></div>
 
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+  <script src="../js/firebase.js"></script>
+
+  <!-- Your scripts -->
   <script src="../js/config.js"></script>
   <script src="../js/auth.js"></script>
   <script src="../js/cart.js"></script>
   <script src="../js/products.js"></script>
-  <script src="../js/checkout.js"></script>
-  <script src="../js/account.js"></script>
   <script src="../js/main.js"></script>
 
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       const params = new URLSearchParams(location.search);
       const grid   = document.getElementById("productsGrid");
       const count  = document.getElementById("resultCount");
@@ -59,17 +62,15 @@
       const catSel = document.getElementById("catFilter");
       const sortSel = document.getElementById("sortFilter");
 
-      // Populate category dropdown
-      catSel.innerHTML =
-        `<option value="all">All Categories</option>` +
+      catSel.innerHTML = `<option value="all">All Categories</option>` +
         CATEGORIES.map(c => `<option value="${c.slug}">${c.name}</option>`).join("");
 
-      // Preload from URL
       if (params.get("q"))   search.value = params.get("q");
       if (params.get("cat")) catSel.value = params.get("cat");
 
-      function render() {
-        const list = filterProducts({
+      async function render() {
+        count.textContent = "Loading...";
+        const list = await filterProducts({
           q: search.value.trim(),
           cat: catSel.value,
           sort: sortSel.value,
@@ -82,11 +83,12 @@
           : `<div class="empty" style="grid-column:1/-1">
                <div class="icon">🔎</div>
                <h2>No products found</h2>
-               <p>Try another search or category.</p>
              </div>`;
       }
 
-      [search, catSel, sortSel].forEach(el => el.addEventListener("input", render));
+      search.addEventListener("input", render);
+      catSel.addEventListener("change", render);
+      sortSel.addEventListener("change", render);
       render();
     });
   </script>

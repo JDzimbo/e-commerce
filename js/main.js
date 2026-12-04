@@ -91,15 +91,15 @@ function buildFooter() {
       </div>
     </footer>`;
 }
-
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
   if (e.target.matches("[data-logout]")) {
     e.preventDefault();
-    logout();
+    await logout();
     toast("Logged out", "info");
-    setTimeout(() => location.href = "/index.html", 500);
+    setTimeout(() => location.href = "../index.html", 500);
   }
 });
+
 
 document.addEventListener("DOMContentLoaded", () => {
   seedDatabase();

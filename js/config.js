@@ -1,6 +1,5 @@
 // ============================================================
 // JDstore — Global Configuration
-// Change site name, currency, or categories in ONE place.
 // ============================================================
 
 const CONFIG = {
@@ -8,11 +7,10 @@ const CONFIG = {
   TAGLINE: "Everything you need, delivered.",
   CURRENCY: "₦",
   LOCALE: "en-NG",
-  DELIVERY_FEE: 2000,          // flat delivery fee in Naira
-  FREE_DELIVERY_OVER: 150000,  // free delivery for orders above this
+  DELIVERY_FEE: 2000,
+  FREE_DELIVERY_OVER: 150000,
 };
 
-// ----- Categories & subcategories -----
 const CATEGORIES = [
   { slug: "electronics", name: "Electronics",        icon: "📱",
     subs: ["Phones", "Laptops", "TVs & Audio", "Accessories", "Home Appliances"] },
@@ -37,7 +35,6 @@ const CATEGORIES = [
     subs: ["Car Accessories", "Parts", "Tools", "Care"] },
 ];
 
-// ----- Helpers -----
 function formatPrice(amount) {
   const n = Number(amount) || 0;
   return CONFIG.CURRENCY + n.toLocaleString(CONFIG.LOCALE);
