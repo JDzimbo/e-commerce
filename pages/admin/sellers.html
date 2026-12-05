@@ -20,7 +20,9 @@
         <a href="customers.html">👥 Customers</a>
       </aside>
 
-      <section class="dash-main" id="dashMain"></section>
+      <section class="dash-main" id="dashMain">
+        <p>Loading sellers...</p>
+      </section>
     </div>
   </main>
 
@@ -31,7 +33,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../../js/firebase.js"></script>
-
+  
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
@@ -39,29 +41,35 @@
   <script src="../../js/checkout.js"></script>
   <script src="../../js/account.js"></script>
   <script src="../../js/main.js"></script>
+
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       if (!requireRole("admin")) return;
 
       const mount = document.getElementById("dashMain");
 
-      function render() {
-        const users = JSON.parse(localStorage.getItem("bm_users") || "[]");
+      async function render() {
+        // Fetch users from Firestore
+        const snapshot = await db.collection("users").get();
+        const users = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
         const sellers = users.filter(u => u.role === "seller");
+        
         const pending = sellers.filter(s => s.status === "pending");
         const active  = sellers.filter(s => s.status === "active");
         const suspended = sellers.filter(s => s.status === "suspended");
 
         const rowFor = (s) => {
-          const productCount = getProducts().filter(p => p.sellerId === s.id).length;
+          // Get product count from Firestore (we need to fetch this, or just show a placeholder)
+          // For simplicity, let's just show a dash for now. If you want product counts, it needs an async call.
           const badge = s.status === "active" ? "success"
                       : s.status === "pending" ? "warning" : "danger";
           const actions = s.status === "pending"
-            ? `<button class="btn btn-primary btn-sm" data-approve="${s.id}">✓ Approve</button>
-               <button class="btn btn-danger btn-sm" data-suspend="${s.id}">Reject</button>`
+            ? `<button class="btn btn-primary btn-sm" data-approve="${s.uid}">✓ Approve</button>
+               <button class="btn btn-danger btn-sm" data-suspend="${s.uid}">Reject</button>`
             : s.status === "active"
-              ? `<button class="btn btn-outline btn-sm" data-suspend="${s.id}">Suspend</button>`
-              : `<button class="btn btn-primary btn-sm" data-approve="${s.id}">Reactivate</button>`;
+              ? `<button class="btn btn-outline btn-sm" data-suspend="${s.uid}">Suspend</button>`
+              : `<button class="btn btn-primary btn-sm" data-approve="${s.uid}">Reactivate</button>`;
+          
           return `
             <tr>
               <td>
@@ -70,7 +78,7 @@
               </td>
               <td>${s.phone || "—"}</td>
               <td><small>${s.businessAddress || "—"}</small></td>
-              <td>${productCount}</td>
+              <td>—</td> <!-- Placeholder for product count -->
               <td><span class="badge badge-${badge}">${s.status}</span></td>
               <td style="white-space:nowrap">${actions}</td>
             </tr>`;
@@ -108,19 +116,36 @@
             </div>` : ""}
         `;
 
+        // Handle Approve button
         mount.querySelectorAll("[data-approve]").forEach(btn => {
-          btn.onclick = () => {
-            approveSeller(btn.dataset.approve);
-            toast("Seller approved", "success");
-            render();
+          btn.onclick = async () => {
+            const uid = btn.dataset.approve;
+            btn.textContent = "...";
+            btn.disabled = true;
+            try {
+              await db.collection("users").doc(uid).update({ status: "active" });
+              toast("Seller approved", "success");
+              render(); // Reload the page data
+            } catch (err) {
+              toast("Error: " + err.message, "error");
+              btn.textContent = "✓ Approve";
+              btn.disabled = false;
+            }
           };
         });
+
+        // Handle Suspend button
         mount.querySelectorAll("[data-suspend]").forEach(btn => {
-          btn.onclick = () => {
+          btn.onclick = async () => {
             if (confirm("Suspend this seller? They won't be able to list products.")) {
-              suspendSeller(btn.dataset.suspend);
-              toast("Seller suspended", "info");
-              render();
+              const uid = btn.dataset.suspend;
+              try {
+                await db.collection("users").doc(uid).update({ status: "suspended" });
+                toast("Seller suspended", "info");
+                render();
+              } catch (err) {
+                toast("Error: " + err.message, "error");
+              }
             }
           };
         });

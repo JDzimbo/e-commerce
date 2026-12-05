@@ -20,7 +20,9 @@
         <a href="customers.html">👥 Customers</a>
       </aside>
 
-      <section class="dash-main" id="dashMain"></section>
+      <section class="dash-main" id="dashMain">
+        <p>Loading dashboard...</p>
+      </section>
     </div>
   </main>
 
@@ -31,7 +33,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../../js/firebase.js"></script>
-
+  
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
@@ -39,14 +41,19 @@
   <script src="../../js/checkout.js"></script>
   <script src="../../js/account.js"></script>
   <script src="../../js/main.js"></script>
+
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       if (!requireRole("admin")) return;
 
       const mount = document.getElementById("dashMain");
-      const users = JSON.parse(localStorage.getItem("bm_users") || "[]");
-      const products = getProducts();
-      const orders = getOrders();
+      
+      // Fetch everything from Firestore
+      const products = await getProducts();
+      const ordersSnap = await db.collection("orders").get();
+      const orders = ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const usersSnap = await db.collection("users").get();
+      const users = usersSnap.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
 
       const buyers    = users.filter(u => u.role === "buyer");
       const sellers   = users.filter(u => u.role === "seller");
@@ -104,11 +111,11 @@
               <thead><tr><th>Order</th><th>Buyer</th><th>Date</th><th>Total</th><th>Status</th></tr></thead>
               <tbody>
                 ${orders.slice(0, 8).map(o => {
-                  const buyer = users.find(u => u.id === o.userId);
+                  const buyer = users.find(u => u.uid === o.userId);
                   return `<tr>
-                    <td><strong>${o.id}</strong></td>
+                    <td><strong>#${o.id.slice(-6).toUpperCase()}</strong></td>
                     <td>${buyer ? buyer.name : "—"}</td>
-                    <td>${new Date(o.createdAt).toLocaleDateString()}</td>
+                    <td>${new Date(o.createdAt?.toMillis() || Date.now()).toLocaleDateString()}</td>
                     <td>${formatPrice(o.total)}</td>
                     <td><span class="badge badge-${o.status === "delivered" ? "success" : o.status === "pending" ? "warning" : "info"}">${o.status}</span></td>
                   </tr>`;

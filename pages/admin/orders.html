@@ -20,7 +20,9 @@
         <a href="customers.html">👥 Customers</a>
       </aside>
 
-      <section class="dash-main" id="dashMain"></section>
+      <section class="dash-main" id="dashMain">
+        <p>Loading orders...</p>
+      </section>
     </div>
   </main>
 
@@ -31,7 +33,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../../js/firebase.js"></script>
-
+  
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
@@ -39,17 +41,22 @@
   <script src="../../js/checkout.js"></script>
   <script src="../../js/account.js"></script>
   <script src="../../js/main.js"></script>
+
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       if (!requireRole("admin")) return;
 
       const mount = document.getElementById("dashMain");
 
-      function render() {
-        const orders = getOrders();
-        const users = JSON.parse(localStorage.getItem("bm_users") || "[]");
-        const userName = (id) => {
-          const u = users.find(x => x.id === id);
+      async function render() {
+        const ordersSnap = await db.collection("orders").get();
+        let orders = ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        orders.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+
+        const usersSnap = await db.collection("users").get();
+        const users = usersSnap.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
+        const userName = (uid) => {
+          const u = users.find(x => x.uid === uid);
           return u ? u.name : "—";
         };
 
@@ -83,27 +90,22 @@
         const statusOptions = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
 
         function drawTable() {
-          const list = activeFilter === "all"
-            ? getOrders()
-            : getOrders().filter(o => o.status === activeFilter);
-
+          const list = activeFilter === "all" ? orders : orders.filter(o => o.status === activeFilter);
           if (!list.length) {
             tableMount.innerHTML = `<div class="empty"><div class="icon">🧾</div><h2>No ${activeFilter === "all" ? "" : activeFilter} orders</h2></div>`;
             return;
           }
 
           tableMount.innerHTML = list.map(o => {
-            const itemsTotal = o.items.reduce((s, i) => s + i.price * i.qty, 0);
             return `
               <div class="card mb-16">
                 <div class="flex-between mb-16">
                   <div>
-                    <strong>${o.id}</strong><br>
-                    <small class="muted">${new Date(o.createdAt).toLocaleDateString()} · ${userName(o.userId)} · ${o.paymentMethod}</small>
+                    <strong>#${o.id.slice(-6).toUpperCase()}</strong><br>
+                    <small class="muted">${new Date(o.createdAt?.toMillis() || Date.now()).toLocaleDateString()} · ${userName(o.userId)} · ${o.paymentMethod}</small>
                   </div>
-                  <select class="form-control" data-order-id="${o.id}" style="width:auto">
-                    ${statusOptions.map(s =>
-                      `<option value="${s}" ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
+                  <select class="form-control status-select" data-order-id="${o.id}" style="width:auto">
+                    ${statusOptions.map(s => `<option value="${s}" ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
                   </select>
                 </div>
 
@@ -120,10 +122,7 @@
 
                 <div class="divider"></div>
                 <div class="flex-between">
-                  <small class="muted">
-                    Deliver to: ${o.shipping?.name || ""} · ${o.shipping?.phone || ""}<br>
-                    ${o.shipping?.address || ""}, ${o.shipping?.city || ""}
-                  </small>
+                  <small class="muted">Deliver to: ${o.shipping?.name || ""} · ${o.shipping?.phone || ""}<br>${o.shipping?.address || ""}, ${o.shipping?.city || ""}</small>
                   <div style="text-align:right">
                     <small class="muted">Total</small><br>
                     <strong class="price-lg">${formatPrice(o.total)}</strong>
@@ -132,10 +131,10 @@
               </div>`;
           }).join("");
 
-          tableMount.querySelectorAll("[data-order-id]").forEach(sel => {
-            sel.onchange = () => {
-              updateOrderStatus(sel.dataset.orderId, sel.value);
-              toast(`Order ${sel.dataset.orderId}: ${sel.value}`, "success");
+          tableMount.querySelectorAll(".status-select").forEach(sel => {
+            sel.onchange = async () => {
+              await db.collection("orders").doc(sel.dataset.orderId).update({ status: sel.value });
+              toast(`Order status: ${sel.value}`, "success");
               render();
             };
           });

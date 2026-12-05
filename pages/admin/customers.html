@@ -20,7 +20,9 @@
         <a href="customers.html" class="active">👥 Customers</a>
       </aside>
 
-      <section class="dash-main" id="dashMain"></section>
+      <section class="dash-main" id="dashMain">
+        <p>Loading customers...</p>
+      </section>
     </div>
   </main>
 
@@ -31,7 +33,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../../js/firebase.js"></script>
-
+  
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
@@ -39,14 +41,19 @@
   <script src="../../js/checkout.js"></script>
   <script src="../../js/account.js"></script>
   <script src="../../js/main.js"></script>
+
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       if (!requireRole("admin")) return;
 
       const mount = document.getElementById("dashMain");
-      const users = JSON.parse(localStorage.getItem("bm_users") || "[]");
-      const orders = getOrders();
+
+      const usersSnap = await db.collection("users").get();
+      const users = usersSnap.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
       const buyers = users.filter(u => u.role === "buyer");
+
+      const ordersSnap = await db.collection("orders").get();
+      const orders = ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
       if (!buyers.length) {
         mount.innerHTML = `
@@ -54,7 +61,6 @@
           <div class="empty mt-24">
             <div class="icon">👥</div>
             <h2>No customers yet</h2>
-            <p>Registered buyers will appear here.</p>
           </div>`;
         return;
       }
@@ -66,13 +72,12 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Name</th><th>Email</th><th>Phone</th><th>Orders</th><th>Total Spent</th><th>Joined</th></tr>
+              <tr><th>Name</th><th>Email</th><th>Phone</th><th>Orders</th><th>Total Spent</th></tr>
             </thead>
             <tbody>
               ${buyers.map(b => {
-                const myOrders = orders.filter(o => o.userId === b.id);
-                const spent = myOrders.filter(o => o.status !== "cancelled")
-                                      .reduce((s, o) => s + o.total, 0);
+                const myOrders = orders.filter(o => o.userId === b.uid);
+                const spent = myOrders.filter(o => o.status !== "cancelled").reduce((s, o) => s + o.total, 0);
                 return `
                   <tr>
                     <td><strong>${b.name}</strong></td>
@@ -80,7 +85,6 @@
                     <td><small>${b.phone || "—"}</small></td>
                     <td>${myOrders.length}</td>
                     <td>${formatPrice(spent)}</td>
-                    <td><small class="muted">${new Date(b.createdAt).toLocaleDateString()}</small></td>
                   </tr>`;
               }).join("")}
             </tbody>
