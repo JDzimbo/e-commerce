@@ -21,19 +21,17 @@
       </aside>
 
       <section class="dash-main" id="dashMain">
-        <p>Loading dashboard...</p>
+        <p>Loading...</p>
       </section>
     </div>
   </main>
 
   <div data-footer></div>
 
-  <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../../js/firebase.js"></script>
-  
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
@@ -44,96 +42,77 @@
 
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
-      if (!requireRole("seller")) return;
-
-      const user = getUser();
       const mount = document.getElementById("dashMain");
+      const localUser = getUser();
 
-      // Fetch real data from Firestore
-      const allProducts = await getProducts();
-      const allOrders = await db.collection("orders").where("items.sellerId", "array-contains", user.id).get(); 
-      // Note: Firestore doesn't support "array-contains" on nested objects easily, so we filter manually for now.
-      
-      const myProducts = allProducts.filter(p => p.sellerId === user.id);
-      
-      const ordersSnapshot = await db.collection("orders").get();
-      const myOrders = ordersSnapshot.docs
-        .map(doc => ({ id: doc.id, ...doc.data() }))
-        .filter(o => o.items.some(i => i.sellerId === user.id));
+      if (!localUser) {
+        location.href = "../login.html?redirect=seller/dashboard.html";
+        return;
+      }
+
+      // 🔥 Fresh data from Firestore (bypass localStorage cache)
+      const userDoc = await db.collection("users").doc(localUser.id).get();
+      if (!userDoc.exists) {
+        location.href = "../login.html";
+        return;
+      }
+      const user = { id: userDoc.id, ...userDoc.data() };
+
+      if (user.role !== "seller") {
+        toast("Sellers only", "error");
+        setTimeout(() => location.href = "dashboard.html", 800);
+        return;
+      }
+
+      // 🔥 Query products by this seller's ID
+      const productsSnap = await db.collection("products")
+        .where("sellerId", "==", user.id)
+        .get();
+      const myProducts = productsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      // 🔥 Query orders
+      const ordersSnap = await db.collection("orders").get();
+      const allOrders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const myOrders = allOrders
+        .map(o => ({ ...o, items: (o.items || []).filter(i => i.sellerId === user.id) }))
+        .filter(o => o.items.length > 0);
 
       const revenue = myOrders.reduce((sum, o) =>
-        sum + o.items.filter(i => i.sellerId === user.id).reduce((s, i) => s + i.price * i.qty, 0), 0);
+        sum + o.items.reduce((s, i) => s + i.price * i.qty, 0), 0);
 
       const pendingBanner = user.status === "pending" ? `
         <div class="card mb-24" style="background:#fdf3dd;border-color:#f5d78e">
           <h3 style="color:var(--warning)">⏳ Awaiting Approval</h3>
-          <p class="muted mt-8">Your seller account is under review. You'll be able to add products once an admin approves your application.</p>
+          <p class="muted mt-8">Your seller account is under review.</p>
         </div>` : "";
 
       mount.innerHTML = `
-        <h1>Welcome, ${user.name.split(" ")[0]}</h1>
+        <h1>Welcome, ${(user.name || "Seller").split(" ")[0]}</h1>
         <p class="muted mb-24">${user.businessName || "Your store"} · ${user.businessAddress || ""}</p>
 
         ${pendingBanner}
 
         <div class="stat-grid">
-          <div class="stat-card">
-            <div class="label">Products</div>
-            <div class="value">${myProducts.length}</div>
-          </div>
-          <div class="stat-card">
-            <div class="label">Orders</div>
-            <div class="value">${myOrders.length}</div>
-          </div>
-          <div class="stat-card">
-            <div class="label">Revenue</div>
-            <div class="value">${formatPrice(revenue)}</div>
-          </div>
-          <div class="stat-card">
-            <div class="label">Account Status</div>
-            <div class="value" style="font-size:1.2rem;text-transform:capitalize">${user.status}</div>
-          </div>
+          <div class="stat-card"><div class="label">Products</div><div class="value">${myProducts.length}</div></div>
+          <div class="stat-card"><div class="label">Orders</div><div class="value">${myOrders.length}</div></div>
+          <div class="stat-card"><div class="label">Revenue</div><div class="value">${formatPrice(revenue)}</div></div>
+          <div class="stat-card"><div class="label">Account Status</div><div class="value" style="font-size:1.2rem;text-transform:capitalize">${user.status}</div></div>
         </div>
 
         <div class="grid grid-3 mt-24">
           <a class="card" href="add-product.html" style="text-align:center;text-decoration:none;color:inherit">
-            <div style="font-size:2rem">➕</div>
-            <h3 class="mt-8">Add Product</h3>
-            <p class="muted" style="font-size:0.85rem">List a new item in your store</p>
+            <div style="font-size:2rem">➕</div><h3 class="mt-8">Add Product</h3>
+            <p class="muted" style="font-size:0.85rem">List a new item</p>
           </a>
           <a class="card" href="products.html" style="text-align:center;text-decoration:none;color:inherit">
-            <div style="font-size:2rem">📦</div>
-            <h3 class="mt-8">My Products</h3>
-            <p class="muted" style="font-size:0.85rem">Manage your inventory</p>
+            <div style="font-size:2rem">📦</div><h3 class="mt-8">My Products</h3>
+            <p class="muted" style="font-size:0.85rem">Manage inventory</p>
           </a>
           <a class="card" href="orders.html" style="text-align:center;text-decoration:none;color:inherit">
-            <div style="font-size:2rem">🧾</div>
-            <h3 class="mt-8">Orders</h3>
-            <p class="muted" style="font-size:0.85rem">View and fulfil orders</p>
+            <div style="font-size:2rem">🧾</div><h3 class="mt-8">Orders</h3>
+            <p class="muted" style="font-size:0.85rem">View orders</p>
           </a>
         </div>
-
-        ${myOrders.length ? `
-          <h2 class="mt-24 mb-16">Recent Orders</h2>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th></tr></thead>
-              <tbody>
-                ${myOrders.slice(0, 5).map(o => {
-                  const myItems = o.items.filter(i => i.sellerId === user.id);
-                  const myTotal = myItems.reduce((s, i) => s + i.price * i.qty, 0);
-                  return `
-                    <tr>
-                      <td><strong>#${o.id.slice(-6).toUpperCase()}</strong></td>
-                      <td>${new Date(o.createdAt?.toMillis() || Date.now()).toLocaleDateString()}</td>
-                      <td>${myItems.length}</td>
-                      <td>${formatPrice(myTotal)}</td>
-                      <td><span class="badge badge-${o.status === "delivered" ? "success" : o.status === "pending" ? "warning" : "info"}">${o.status}</span></td>
-                    </tr>`;
-                }).join("")}
-              </tbody>
-            </table>
-          </div>` : ""}
       `;
     });
   </script>
