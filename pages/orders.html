@@ -19,7 +19,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../js/firebase.js"></script>
-
+  
   <script src="../js/config.js"></script>
   <script src="../js/auth.js"></script>
   <script src="../js/cart.js"></script>
@@ -27,13 +27,16 @@
   <script src="../js/checkout.js"></script>
   <script src="../js/account.js"></script>
   <script src="../js/main.js"></script>
+
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       const user = getUser();
       const wrap = document.getElementById("ordersWrap");
-      if (!user) { location.href = "login.html?redirect=/pages/orders.html"; return; }
+      if (!user) { location.href = "login.html?redirect=orders.html"; return; }
 
-      const orders = userOrders(user.id);
+      wrap.innerHTML = "<p>Loading orders...</p>";
+      const orders = await getUserOrders(user.id);
+
       if (!orders.length) {
         wrap.innerHTML = `<div class="empty">
           <div class="icon">📦</div>
@@ -53,8 +56,8 @@
         <div class="card mb-16">
           <div class="flex-between mb-16">
             <div>
-              <strong>Order #${o.id}</strong><br>
-              <small class="muted">${new Date(o.createdAt).toLocaleDateString()}</small>
+              <strong>Order #${o.id.slice(-6).toUpperCase()}</strong><br>
+              <small class="muted">${new Date(o.createdAt?.toMillis() || Date.now()).toLocaleDateString()}</small>
             </div>
             ${statusBadge(o.status)}
           </div>

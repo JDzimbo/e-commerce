@@ -20,7 +20,9 @@
         <a href="../account.html">👤 Account</a>
       </aside>
 
-      <section class="dash-main" id="dashMain"></section>
+      <section class="dash-main" id="dashMain">
+        <p>Loading products...</p>
+      </section>
     </div>
   </main>
 
@@ -31,7 +33,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../../js/firebase.js"></script>
-
+  
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
@@ -39,15 +41,17 @@
   <script src="../../js/checkout.js"></script>
   <script src="../../js/account.js"></script>
   <script src="../../js/main.js"></script>
+
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       if (!requireRole("seller")) return;
 
       const user = getUser();
       const mount = document.getElementById("dashMain");
 
-      function render() {
-        const products = getProducts().filter(p => p.sellerId === user.id);
+      async function render() {
+        const allProducts = await getProducts();
+        const products = allProducts.filter(p => p.sellerId === user.id);
 
         if (!products.length) {
           mount.innerHTML = `
@@ -82,20 +86,20 @@
                     <td>${getCategoryName(p.category)}</td>
                     <td>${formatPrice(p.price)}</td>
                     <td>${p.stock > 0 ? p.stock : `<span class="badge badge-danger">Out</span>`}</td>
-                   <td>
-  <a href="../product.html?id=${p.id}" class="btn btn-outline btn-sm">View</a>
-  <a href="add-product.html?edit=${p.id}" class="btn btn-ghost btn-sm">Edit</a>
-  <button class="btn btn-danger btn-sm" data-delete="${p.id}">Delete</button>
-</td>
+                    <td>
+                      <a href="../product.html?id=${p.id}" class="btn btn-outline btn-sm">View</a>
+                      <a href="add-product.html?edit=${p.id}" class="btn btn-ghost btn-sm">Edit</a>
+                      <button class="btn btn-danger btn-sm" data-delete="${p.id}">Delete</button>
+                    </td>
                   </tr>`).join("")}
               </tbody>
             </table>
           </div>`;
 
         mount.querySelectorAll("[data-delete]").forEach(btn => {
-          btn.onclick = () => {
+          btn.onclick = async () => {
             if (confirm("Delete this product? This cannot be undone.")) {
-              deleteProduct(btn.dataset.delete);
+              await deleteProduct(btn.dataset.delete);
               toast("Product deleted", "info");
               render();
             }

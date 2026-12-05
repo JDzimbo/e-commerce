@@ -20,7 +20,9 @@
         <a href="../account.html">👤 Account</a>
       </aside>
 
-      <section class="dash-main" id="dashMain"></section>
+      <section class="dash-main" id="dashMain">
+        <p>Loading orders...</p>
+      </section>
     </div>
   </main>
 
@@ -31,7 +33,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../../js/firebase.js"></script>
-
+  
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
@@ -39,17 +41,23 @@
   <script src="../../js/checkout.js"></script>
   <script src="../../js/account.js"></script>
   <script src="../../js/main.js"></script>
+
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       if (!requireRole("seller")) return;
 
       const user = getUser();
       const mount = document.getElementById("dashMain");
 
-      function render() {
-        const orders = sellerOrders(user.id);
+      async function render() {
+        const snapshot = await db.collection("orders").get();
+        const allOrders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        
+        const myOrders = allOrders
+          .map(o => ({ ...o, items: o.items.filter(i => i.sellerId === user.id) }))
+          .filter(o => o.items.length > 0);
 
-        if (!orders.length) {
+        if (!myOrders.length) {
           mount.innerHTML = `
             <h1>Orders</h1>
             <div class="empty mt-24">
@@ -61,16 +69,16 @@
         }
 
         mount.innerHTML = `
-          <h1 class="mb-24">Orders (${orders.length})</h1>
-          ${orders.map(o => {
+          <h1 class="mb-24">Orders (${myOrders.length})</h1>
+          ${myOrders.map(o => {
             const mySubtotal = o.items.reduce((s, i) => s + i.price * i.qty, 0);
             const statusOptions = ["pending","confirmed","shipped","delivered","cancelled"];
             return `
               <div class="card mb-16" data-order="${o.id}">
                 <div class="flex-between mb-16">
                   <div>
-                    <strong>${o.id}</strong><br>
-                    <small class="muted">${new Date(o.createdAt).toLocaleDateString()} · ${o.shipping?.name || ""}</small>
+                    <strong>#${o.id.slice(-6).toUpperCase()}</strong><br>
+                    <small class="muted">${new Date(o.createdAt?.toMillis() || Date.now()).toLocaleDateString()} · ${o.shipping?.name || ""}</small>
                   </div>
                   <div class="flex gap-8" style="align-items:center">
                     <select class="form-control status-select" data-order-id="${o.id}" style="width:auto">
@@ -99,8 +107,8 @@
           }).join("")}`;
 
         mount.querySelectorAll(".status-select").forEach(sel => {
-          sel.onchange = () => {
-            updateOrderStatus(sel.dataset.orderId, sel.value);
+          sel.onchange = async () => {
+            await updateOrderStatus(sel.dataset.orderId, sel.value);
             toast(`Order status: ${sel.value}`, "success");
           };
         });

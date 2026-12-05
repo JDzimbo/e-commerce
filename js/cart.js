@@ -1,16 +1,17 @@
 // ============================================================
-// JDstore — Cart + Wishlist (per user, in localStorage)
+// JDstore — Cart (localStorage) + Wishlist (Firestore ready)
 // ============================================================
 
-// ----- CART -----
 function cartKey() {
   const u = getUser();
   return u ? "bm_cart_" + u.id : null;
 }
+
 function getCart() {
   const k = cartKey();
   return k ? JSON.parse(localStorage.getItem(k) || "[]") : [];
 }
+
 function saveCart(items) {
   const k = cartKey();
   if (k) {
@@ -18,13 +19,15 @@ function saveCart(items) {
     refreshCartBadge();
   }
 }
+
 function cartCount() {
   return getCart().reduce((s, i) => s + i.qty, 0);
 }
+
 function addToCart(productId, qty = 1) {
   if (!getUser()) {
     toast("Please sign in to add to cart", "error");
-    setTimeout(() => location.href = "/pages/login.html", 700);
+    setTimeout(() => location.href = "../login.html", 700);
     return;
   }
   const cart = getCart();
@@ -34,17 +37,21 @@ function addToCart(productId, qty = 1) {
   saveCart(cart);
   toast("Added to cart", "success");
 }
+
 function updateCartQty(productId, qty) {
   saveCart(getCart().map(i =>
     i.productId === productId ? { ...i, qty: Math.max(1, qty) } : i
   ));
 }
+
 function removeFromCart(productId) {
   saveCart(getCart().filter(i => i.productId !== productId));
 }
+
 function clearCart() {
   saveCart([]);
 }
+
 function refreshCartBadge() {
   const badge = document.querySelector(".cart-badge");
   if (!badge) return;
@@ -53,7 +60,7 @@ function refreshCartBadge() {
   badge.style.display = n > 0 ? "" : "none";
 }
 
-// ----- WISHLIST -----
+// ----- WISHLIST (Still local for now) -----
 function wishlistKey() {
   const u = getUser();
   return u ? "bm_wishlist_" + u.id : null;
@@ -72,7 +79,7 @@ function isInWishlist(productId) {
 function toggleWishlist(productId) {
   if (!getUser()) {
     toast("Please sign in to save items", "error");
-    setTimeout(() => location.href = "/pages/login.html", 700);
+    setTimeout(() => location.href = "../login.html", 700);
     return false;
   }
   const list = getWishlist();
@@ -88,7 +95,4 @@ function toggleWishlist(productId) {
     toast("Saved to wishlist ♡", "success");
     return true;
   }
-}
-function wishlistCount() {
-  return getWishlist().length;
 }

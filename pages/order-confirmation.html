@@ -18,7 +18,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../js/firebase.js"></script>
-
+  
   <script src="../js/config.js"></script>
   <script src="../js/auth.js"></script>
   <script src="../js/cart.js"></script>
@@ -26,16 +26,16 @@
   <script src="../js/checkout.js"></script>
   <script src="../js/account.js"></script>
   <script src="../js/main.js"></script>
+
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       const wrap = document.getElementById("confirmWrap");
       const id = new URLSearchParams(location.search).get("id");
-      const order = getOrder(id);
+      const order = await getOrder(id);
 
       if (!order) {
         wrap.innerHTML = `<div class="empty">
-          <div class="icon">❓</div>
-          <h2>Order not found</h2>
+          <div class="icon">❓</div><h2>Order not found</h2>
           <a class="btn btn-primary" href="products.html">Back to shop</a>
         </div>`;
         return;
@@ -46,7 +46,7 @@
           <div style="font-size:4rem;color:var(--success)">✅</div>
           <h1 class="mt-16">Order Confirmed!</h1>
           <p class="mb-16">Thank you for your order.</p>
-          <p><strong>Order #${order.id}</strong></p>
+          <p><strong>Order #${order.id.slice(-6).toUpperCase()}</strong></p>
           <p class="muted mb-24">Status: <span class="badge badge-warning">${order.status}</span></p>
 
           <div class="card" style="background:var(--bg);text-align:left">

@@ -1,18 +1,16 @@
 // ============================================================
-// JDstore — Orders & checkout
+// JDstore — Orders (Firebase Firestore)
 // ============================================================
 
-function getOrders()      { return JSON.parse(localStorage.getItem("bm_orders") || "[]"); }
-function saveOrders(list) { localStorage.setItem("bm_orders", JSON.stringify(list)); }
-function getOrder(id)     { return getOrders().find(o => o.id === id); }
-
-function placeOrder(shipping) {
+async function placeOrder(shipping) {
   const user = getUser();
   if (!user) throw new Error("Please sign in");
+
   const cart = getCart();
   if (!cart.length) throw new Error("Your cart is empty");
 
-  const products = getProducts();
+  const products = await getProducts(); // Fetch fresh product data
+  
   const items = cart.map(c => {
     const p = products.find(x => x.id === c.productId);
     if (!p) throw new Error("A product in your cart is no longer available");
@@ -23,32 +21,38 @@ function placeOrder(shipping) {
   const delivery = subtotal >= CONFIG.FREE_DELIVERY_OVER ? 0 : CONFIG.DELIVERY_FEE;
   const total = subtotal + delivery;
 
-  const order = {
-    id: "ORD-" + Date.now().toString().slice(-6),
+  const orderData = {
     userId: user.id,
     items, subtotal, delivery, total,
     status: "pending",
     paymentMethod: "Pay on Delivery",
     shipping,
-    createdAt: new Date().toISOString(),
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
   };
-  const orders = getOrders();
-  orders.unshift(order);
-  saveOrders(orders);
+
+  // Save to Firestore
+  const docRef = await db.collection("orders").add(orderData);
+  
   clearCart();
-  return order;
+  return { id: docRef.id, ...orderData };
 }
 
-function updateOrderStatus(orderId, status) {
-  saveOrders(getOrders().map(o => o.id === orderId ? { ...o, status } : o));
+async function getOrder(id) {
+  const doc = await db.collection("orders").doc(id).get();
+  return doc.exists ? { id: doc.id, ...doc.data() } : null;
 }
 
-function userOrders(userId) {
-  return getOrders().filter(o => o.userId === userId);
+async function getUserOrders(userId) {
+  const snapshot = await db.collection("orders")
+    .where("userId", "==", userId)
+    .get();
+    
+  let orders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  // Sort manually because Firestore requires a composite index for where + orderBy
+  orders.sort((a, b) => b.createdAt?.toMillis() - a.createdAt?.toMillis());
+  return orders;
 }
 
-function sellerOrders(sellerId) {
-  return getOrders()
-    .map(o => ({ ...o, items: o.items.filter(i => i.sellerId === sellerId) }))
-    .filter(o => o.items.length > 0);
+async function updateOrderStatus(orderId, status) {
+  await db.collection("orders").doc(orderId).update({ status });
 }

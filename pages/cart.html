@@ -19,7 +19,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../js/firebase.js"></script>
-
+  
   <script src="../js/config.js"></script>
   <script src="../js/auth.js"></script>
   <script src="../js/cart.js"></script>
@@ -27,32 +27,34 @@
   <script src="../js/checkout.js"></script>
   <script src="../js/account.js"></script>
   <script src="../js/main.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", () => {
-      const wrap = document.getElementById("cartWrap");
-      render();
 
-      function render() {
-        if (!getUser()) {
-          wrap.innerHTML = `<div class="empty">
-            <div class="icon">🔒</div>
-            <h2>Please sign in</h2>
-            <p>You need an account to use the cart.</p>
-            <a class="btn btn-primary" href="login.html?redirect=/pages/cart.html">Sign in</a>
-          </div>`;
-          return;
-        }
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const wrap = document.getElementById("cartWrap");
+      
+      if (!getUser()) {
+        wrap.innerHTML = `<div class="empty">
+          <div class="icon">🔒</div>
+          <h2>Please sign in</h2>
+          <p>You need an account to use the cart.</p>
+          <a class="btn btn-primary" href="login.html?redirect=cart.html">Sign in</a>
+        </div>`;
+        return;
+      }
+
+      async function render() {
         const cart = getCart();
         if (!cart.length) {
           wrap.innerHTML = `<div class="empty">
             <div class="icon">🛒</div>
             <h2>Your cart is empty</h2>
-            <p>Add some products to get started.</p>
             <a class="btn btn-primary" href="products.html">Shop products</a>
           </div>`;
           return;
         }
-        const products = getProducts();
+
+        const products = await getProducts();
+        
         const rows = cart.map(c => {
           const p = products.find(x => x.id === c.productId);
           if (!p) return "";
@@ -77,6 +79,7 @@
           const p = products.find(x => x.id === c.productId);
           return s + (p ? p.price * c.qty : 0);
         }, 0);
+        
         const delivery = subtotal >= CONFIG.FREE_DELIVERY_OVER ? 0 : CONFIG.DELIVERY_FEE;
         const total = subtotal + delivery;
 
@@ -109,6 +112,7 @@
           };
         });
       }
+      render();
     });
   </script>
 </body>

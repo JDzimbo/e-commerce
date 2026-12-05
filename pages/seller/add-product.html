@@ -20,7 +20,9 @@
         <a href="../account.html">👤 Account</a>
       </aside>
 
-      <section class="dash-main" id="dashMain"></section>
+      <section class="dash-main" id="dashMain">
+        <p>Loading form...</p>
+      </section>
     </div>
   </main>
 
@@ -31,7 +33,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../../js/firebase.js"></script>
-
+  
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
@@ -39,14 +41,14 @@
   <script src="../../js/checkout.js"></script>
   <script src="../../js/account.js"></script>
   <script src="../../js/main.js"></script>
+
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       if (!requireRole("seller")) return;
 
       const user = getUser();
       const mount = document.getElementById("dashMain");
 
-      // Block pending sellers
       if (user.status === "pending") {
         mount.innerHTML = `
           <h1>Add Product</h1>
@@ -58,12 +60,15 @@
         return;
       }
 
-      // Edit mode?
       const editId = new URLSearchParams(location.search).get("edit");
-      const editing = editId ? getProduct(editId) : null;
-      if (editId && (!editing || editing.sellerId !== user.id)) {
-        mount.innerHTML = `<div class="empty"><div class="icon">❌</div><h2>Product not found</h2><a class="btn btn-primary" href="products.html">Back to My Products</a></div>`;
-        return;
+      let editing = null;
+      
+      if (editId) {
+        editing = await getProduct(editId);
+        if (!editing || editing.sellerId !== user.id) {
+          mount.innerHTML = `<div class="empty"><div class="icon">❌</div><h2>Product not found</h2><a class="btn btn-primary" href="products.html">Back to My Products</a></div>`;
+          return;
+        }
       }
 
       const catOptions = CATEGORIES.map(c =>
@@ -112,7 +117,7 @@
           </div>
 
           <div class="flex gap-8 mt-16">
-            <button type="submit" class="btn btn-primary">${editing ? "Save Changes" : "Save Product"}</button>
+            <button type="submit" class="btn btn-primary" id="submitBtn">${editing ? "Save Changes" : "Save Product"}</button>
             <a href="products.html" class="btn btn-outline">Cancel</a>
           </div>
         </form>
@@ -130,10 +135,13 @@
       catSel.addEventListener("change", updateSubs);
       updateSubs();
 
-      document.getElementById("productForm").onsubmit = (e) => {
+      document.getElementById("productForm").onsubmit = async (e) => {
         e.preventDefault();
+        const btn = document.getElementById("submitBtn");
+        btn.textContent = "Saving...";
+        btn.disabled = true;
+        
         const f = e.target;
-
         try {
           const image = f.image.value.trim() ||
             `https://picsum.photos/seed/prod${Date.now()}/400/300`;
@@ -149,16 +157,18 @@
           };
 
           if (editing) {
-            updateProduct(editing.id, payload);
+            await updateProduct(editing.id, payload);
             toast("Product updated!", "success");
           } else {
-            addProduct({ ...payload, sellerId: user.id });
+            await addProduct({ ...payload, sellerId: user.id });
             toast("Product added!", "success");
           }
 
-          setTimeout(() => location.href = "/pages/seller/products.html", 600);
+          setTimeout(() => location.href = "products.html", 600);
         } catch (err) {
-          toast(err.message, "error");
+          toast(err.message || "Failed to save product", "error");
+          btn.textContent = editing ? "Save Changes" : "Save Product";
+          btn.disabled = false;
         }
       };
     });
