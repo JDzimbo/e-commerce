@@ -10,7 +10,9 @@
   <div data-navbar></div>
   <main class="container page">
     <h1 class="mb-24">My Account</h1>
-    <div id="accountWrap"></div>
+    <div id="accountWrap">
+      <p>Loading account...</p>
+    </div>
   </main>
   <div data-footer></div>
 
@@ -19,7 +21,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../js/firebase.js"></script>
-
+  
   <script src="../js/config.js"></script>
   <script src="../js/auth.js"></script>
   <script src="../js/cart.js"></script>
@@ -27,13 +29,37 @@
   <script src="../js/checkout.js"></script>
   <script src="../js/account.js"></script>
   <script src="../js/main.js"></script>
+
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       const user = getUser();
       const wrap = document.getElementById("accountWrap");
-      if (!user) { location.href = "login.html?redirect=/pages/account.html"; return; }
 
-      const myOrders = userOrders(user.id);
+      if (!user) {
+        location.href = "login.html?redirect=account.html";
+        return;
+      }
+
+      // Fetch real user data from Firestore (just in case localStorage is stale)
+      let realUser = user;
+      try {
+        const doc = await db.collection("users").doc(user.id).get();
+        if (doc.exists) {
+          realUser = { id: user.id, ...doc.data() };
+          localStorage.setItem("bm_user", JSON.stringify(realUser)); // sync
+        }
+      } catch (err) {
+        console.warn("Could not fetch user from Firestore:", err);
+      }
+
+      // Fetch order count for this user
+      let myOrders = [];
+      try {
+        const ordersSnap = await db.collection("orders").where("userId", "==", realUser.id).get();
+        myOrders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      } catch (err) {
+        console.warn("Could not fetch orders:", err);
+      }
 
       wrap.innerHTML = `
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:24px">
@@ -41,23 +67,14 @@
             <h3 class="mb-16">Profile</h3>
             <form id="profileForm">
               <div class="form-group"><label>Name</label>
-                <input name="name" class="form-control" value="${user.name}" required></div>
+                <input name="name" class="form-control" value="${realUser.name || ""}" required></div>
               <div class="form-group"><label>Phone</label>
-                <input name="phone" class="form-control" value="${user.phone || ""}"></div>
+                <input name="phone" class="form-control" value="${realUser.phone || ""}"></div>
               <div class="form-group"><label>Address</label>
-                <input name="address" class="form-control" value="${user.address || ""}"></div>
+                <input name="address" class="form-control" value="${realUser.address || ""}"></div>
               <div class="form-group"><label>Email</label>
-                <input class="form-control" value="${user.email}" disabled></div>
+                <input class="form-control" value="${realUser.email || ""}" disabled></div>
               <button type="submit" class="btn btn-primary">Save Changes</button>
-            </form>
-            <div class="divider"></div>
-            <h3 class="mb-16">Change Password</h3>
-            <form id="pwForm">
-              <div class="form-group"><label>Current</label>
-                <input type="password" name="current" class="form-control" required></div>
-              <div class="form-group"><label>New</label>
-                <input type="password" name="next" class="form-control" required minlength="6"></div>
-              <button type="submit" class="btn btn-outline">Change Password</button>
             </form>
           </div>
 
@@ -67,10 +84,10 @@
               <a class="btn btn-ghost" href="orders.html">📦 My Orders (${myOrders.length})</a>
               <a class="btn btn-ghost" href="wishlist.html">♡ Wishlist</a>
               <a class="btn btn-ghost" href="cart.html">🛒 Cart</a>
-              ${user.role === "seller" ? `<a class="btn btn-ghost" href="seller/dashboard.html">🏪 Seller Center</a>` : ""}
-              ${user.role === "admin"  ? `<a class="btn btn-ghost" href="admin/dashboard.html">🛡️ Admin Panel</a>` : ""}
+              ${realUser.role === "seller" ? `<a class="btn btn-ghost" href="seller/dashboard.html">🏪 Seller Center</a>` : ""}
+              ${realUser.role === "admin"  ? `<a class="btn btn-ghost" href="admin/dashboard.html">🛡️ Admin Panel</a>` : ""}
             </div>
-            ${user.role === "buyer" ? `
+            ${realUser.role === "buyer" ? `
               <div class="divider"></div>
               <h3 class="mb-8">Become a Seller</h3>
               <p class="muted mb-16" style="font-size:0.9rem">Open your own store on JDstore.</p>
@@ -79,26 +96,33 @@
           </div>
         </div>`;
 
-      document.getElementById("profileForm").onsubmit = (e) => {
-        e.preventDefault();
-        const f = e.target;
-        updateProfile({ name: f.name.value.trim(), phone: f.phone.value.trim(), address: f.address.value.trim() });
-        location.reload();
-      };
-
-      document.getElementById("pwForm").onsubmit = (e) => {
+      // Handle Profile Save
+      document.getElementById("profileForm").onsubmit = async (e) => {
         e.preventDefault();
         const f = e.target;
         try {
-          changePassword(f.current.value, f.next.value);
-          f.reset();
-        } catch (err) { toast(err.message, "error"); }
+          await updateProfile({
+            name: f.name.value.trim(),
+            phone: f.phone.value.trim(),
+            address: f.address.value.trim(),
+          });
+          location.reload();
+        } catch (err) {
+          toast(err.message, "error");
+        }
       };
 
-      const sellerBtn = document.getElementById("becomeSellerBtn");
-      if (sellerBtn) {
-        sellerBtn.onclick = () => {
-          if (confirm("Convert your account to a seller account?")) becomeSeller({});
+      // Handle Become Seller
+      const becomeBtn = document.getElementById("becomeSellerBtn");
+      if (becomeBtn) {
+        becomeBtn.onclick = async () => {
+          if (confirm("Convert your account to a seller account? You'll need admin approval.")) {
+            try {
+              await becomeSeller({});
+            } catch (err) {
+              toast(err.message, "error");
+            }
+          }
         };
       }
     });

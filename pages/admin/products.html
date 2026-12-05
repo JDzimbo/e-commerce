@@ -20,7 +20,9 @@
         <a href="customers.html">👥 Customers</a>
       </aside>
 
-      <section class="dash-main" id="dashMain"></section>
+      <section class="dash-main" id="dashMain">
+        <p>Loading products...</p>
+      </section>
     </div>
   </main>
 
@@ -40,16 +42,21 @@
   <script src="../../js/account.js"></script>
   <script src="../../js/main.js"></script>
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       if (!requireRole("admin")) return;
 
       const mount = document.getElementById("dashMain");
 
-      function render() {
-        const products = getProducts();
-        const users = JSON.parse(localStorage.getItem("bm_users") || "[]");
+      async function render() {
+        // Fetch FRESH data from Firestore (not localStorage)
+        const productsSnap = await db.collection("products").get();
+        const products = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        const usersSnap = await db.collection("users").get();
+        const users = usersSnap.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
+
         const sellerName = (id) => {
-          const u = users.find(x => x.id === id);
+          const u = users.find(x => x.uid === id);
           return u ? (u.businessName || u.name) : "Unknown";
         };
 
@@ -84,7 +91,7 @@
         function drawTable() {
           const q = searchEl.value.toLowerCase().trim();
           const cat = catEl.value;
-          let list = getProducts();
+          let list = products;
           if (cat !== "all") list = list.filter(p => p.category === cat);
           if (q) list = list.filter(p =>
             p.name.toLowerCase().includes(q) || (p.desc || "").toLowerCase().includes(q));
@@ -103,7 +110,7 @@
                 <tbody>
                   ${list.map(p => `
                     <tr data-id="${p.id}">
-                      <td><img src="${p.image}" alt="" style="width:50px;height:50px;object-fit:cover;border-radius:6px"></td>
+                      <td><img src="${p.image || ''}" alt="" style="width:50px;height:50px;object-fit:cover;border-radius:6px"></td>
                       <td><strong>${p.name}</strong></td>
                       <td>${getCategoryName(p.category)}</td>
                       <td><small>${sellerName(p.sellerId)}</small></td>
@@ -119,11 +126,11 @@
             </div>`;
 
           tableMount.querySelectorAll("[data-delete]").forEach(btn => {
-            btn.onclick = () => {
+            btn.onclick = async () => {
               if (confirm("Delete this product permanently?")) {
-                deleteProduct(btn.dataset.delete);
+                await db.collection("products").doc(btn.dataset.delete).delete();
                 toast("Product deleted", "info");
-                drawTable();
+                render();
               }
             };
           });
