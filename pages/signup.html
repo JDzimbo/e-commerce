@@ -63,7 +63,7 @@
         <button type="submit" class="btn btn-primary btn-block" id="submitBtn">Create account</button>
       </form>
 
-      <p class="foot">Already have an account? <a href="login.html">Sign in</a></p>
+      <p class="foot" id="signupFooter">Already have an account? <a href="login.html">Sign in</a></p>
       <p class="foot"><a href="../index.html">← Back to store</a></p>
     </div>
   </div>
@@ -119,13 +119,14 @@
         }
 
         const role = form.querySelector('input[name="role"]:checked').value;
+        const email = form.email.value.trim();
         submitBtn.textContent = "Creating...";
         submitBtn.disabled = true;
 
         try {
           await signup({
             name:            form.name.value.trim(),
-            email:           form.email.value.trim(),
+            email:           email,
             phone:           form.phone.value.trim(),
             password:        form.password.value,
             role,
@@ -133,8 +134,22 @@
             businessAddress: form.businessAddress?.value.trim() || "",
           });
 
-          toast("Account created! 🎉", "success", 2500);
-          setTimeout(() => location.href = "account.html", 900);
+          // ─── REPLACE THE FORM WITH A "CHECK YOUR EMAIL" SCREEN ───
+          document.querySelector(".auth-card").innerHTML = `
+            <div class="text-center" style="padding:20px 0">
+              <div style="font-size:3.5rem">📧</div>
+              <h1 class="mt-16" style="font-size:1.5rem">Check your email</h1>
+              <p class="sub mt-8">We sent a verification link to<br><strong>${email}</strong></p>
+              <p class="muted mt-16" style="font-size:0.9rem">
+                Click the link in the email to activate your account.
+                Once verified, you can <a href="login.html" style="color:var(--primary);font-weight:500">log in</a>.
+              </p>
+              <p class="muted mt-16" style="font-size:0.8rem">
+                Didn't get it? Check your spam folder, or
+                <a href="signup.html" style="color:var(--primary)">try again</a>.
+              </p>
+            </div>
+          `;
         } catch (err) {
           toast(err.message || "Signup failed", "error");
           submitBtn.textContent = role === "seller" ? "Apply to Sell" : "Create account";

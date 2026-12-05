@@ -20,6 +20,9 @@ async function signup({ name, email, phone, password, role = "buyer", businessNa
     const userCredential = await auth.createUserWithEmailAndPassword(email, password);
     const user = userCredential.user;
 
+    // 1. Send verification email
+    await user.sendEmailVerification();
+
     const userData = {
       id: user.uid,
       name, email, phone, role,
@@ -31,8 +34,10 @@ async function signup({ name, email, phone, password, role = "buyer", businessNa
     // Save to Firestore
     await db.collection("users").doc(user.uid).set(userData);
 
-    // Save to local session for quick UI reads
-    setUser(userData);
+    // 2. Sign out immediately so they have to log in after verifying
+    await auth.signOut();
+    setUser(null);
+    
     return userData;
   } catch (err) {
     throw new Error(err.message);
@@ -43,6 +48,12 @@ async function login(email, password) {
   try {
     const userCredential = await auth.signInWithEmailAndPassword(email, password);
     const user = userCredential.user;
+
+    // 3. Block login if email is not verified
+    if (!user.emailVerified) {
+      await auth.signOut();
+      throw new Error("Please check your email and click the verification link before logging in.");
+    }
 
     // Fetch role from Firestore
     const doc = await db.collection("users").doc(user.uid).get();
@@ -62,7 +73,7 @@ async function login(email, password) {
       throw new Error("User data not found in database");
     }
   } catch (err) {
-    throw new Error("Invalid email or password");
+    throw new Error(err.message || "Invalid email or password");
   }
 }
 
@@ -90,16 +101,14 @@ function dashboardFor(role) {
        : "account.html";
 }
 
-// --- ACCOUNT ACTIONS (Moved here so they are always available) ---
+// --- ACCOUNT ACTIONS ---
 
 async function updateProfile(patch) {
   const user = getUser();
   if (!user) throw new Error("Not signed in");
   
-  // Update Firestore
   await db.collection("users").doc(user.id).update(patch);
   
-  // Update local session
   const updatedUser = { ...user, ...patch };
   setUser(updatedUser);
   
@@ -130,9 +139,8 @@ async function becomeSeller(data) {
   
   await updateProfile({ role: "seller", ...data });
   
-  // Update local user object
   user.role = "seller";
-  user.status = "pending"; // New sellers need approval
+  user.status = "pending";
   setUser(user);
 
   toast("You're now a seller! 🎉", "success");
