@@ -32,8 +32,8 @@ async function signup({
       name, email, phone, role,
       status: role === "seller" ? "pending" : "active",
       businessName, businessAddress,
-      bankName, accountNumber, accountName,   // ← new
-      paystackSubaccountCode: "",              // ← filled in later when admin creates subaccount
+      bankName, accountNumber, accountName,
+      paystackSubaccountCode: "",
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
 

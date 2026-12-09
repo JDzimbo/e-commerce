@@ -115,8 +115,6 @@ document.addEventListener("click", async (e) => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
-  seedDatabase();
-
   const navMount  = $("[data-navbar]");
   const footMount = $("[data-footer]");
   if (navMount)  navMount.outerHTML  = buildNavbar();
