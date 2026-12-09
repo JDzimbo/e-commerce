@@ -47,6 +47,45 @@
             <label>Business address</label>
             <textarea name="businessAddress" class="form-control" placeholder="Street, city, state"></textarea>
           </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Bank name</label>
+              <select name="bankName" class="form-control">
+                <option value="">— Select your bank —</option>
+                <option>Access Bank</option>
+                <option>Citibank</option>
+                <option>Ecobank</option>
+                <option>Fidelity Bank</option>
+                <option>First Bank of Nigeria</option>
+                <option>First City Monument Bank (FCMB)</option>
+                <option>Guaranty Trust Bank (GTB)</option>
+                <option>Heritage Bank</option>
+                <option>Keystone Bank</option>
+                <option>Kuda Bank</option>
+                <option>Moniepoint</option>
+                <option>Opay</option>
+                <option>Palmpay</option>
+                <option>Polaris Bank</option>
+                <option>Providus Bank</option>
+                <option>Stanbic IBTC Bank</option>
+                <option>Standard Chartered</option>
+                <option>Sterling Bank</option>
+                <option>Union Bank</option>
+                <option>United Bank for Africa (UBA)</option>
+                <option>Unity Bank</option>
+                <option>Wema Bank</option>
+                <option>Zenith Bank</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Account number</label>
+              <input name="accountNumber" class="form-control" placeholder="10 digits" maxlength="10" pattern="\d{10}" inputmode="numeric">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Account name</label>
+            <input name="accountName" class="form-control" placeholder="Name on bank account">
+          </div>
         </div>
 
         <div class="form-row">
@@ -72,18 +111,16 @@
         <button type="submit" class="btn btn-primary btn-block" id="submitBtn">Create account</button>
       </form>
 
-      <p class="foot" id="signupFooter">Already have an account? <a href="login.html">Sign in</a></p>
+      <p class="foot">Already have an account? <a href="login.html">Sign in</a></p>
       <p class="foot"><a href="../index.html">← Back to store</a></p>
     </div>
   </div>
 
-  <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../js/firebase.js"></script>
 
-  <!-- Your scripts -->
   <script src="../js/config.js"></script>
   <script src="../js/auth.js"></script>
   <script src="../js/cart.js"></script>
@@ -107,7 +144,7 @@
         if (role === "seller") {
           sellerDiv.classList.remove("hidden");
           title.textContent = "Open a seller account";
-          sub.textContent   = "Start selling on JDstore. Your account will be reviewed by our team.";
+          sub.textContent   = "Enter your business details and bank account so we can pay you.";
           submitBtn.textContent = "Apply to Sell";
         } else {
           sellerDiv.classList.add("hidden");
@@ -121,7 +158,7 @@
         r.addEventListener("change", updateRoleUI));
       updateRoleUI();
 
-      // ─── Password strength meter ───
+      // Password strength meter
       const pwInput = document.getElementById("signupPassword");
       const pwBars  = document.querySelectorAll(".pw-bar");
       const pwLabel = document.getElementById("pwLabel");
@@ -152,6 +189,20 @@
 
         const role = form.querySelector('input[name="role"]:checked').value;
         const email = form.email.value.trim();
+
+        // Validate bank details for sellers
+        if (role === "seller") {
+          if (!form.bankName.value) {
+            return toast("Please select your bank", "error");
+          }
+          if (!/^\d{10}$/.test(form.accountNumber.value.trim())) {
+            return toast("Account number must be 10 digits", "error");
+          }
+          if (!form.accountName.value.trim()) {
+            return toast("Please enter your account name", "error");
+          }
+        }
+
         submitBtn.textContent = "Creating...";
         submitBtn.disabled = true;
 
@@ -164,9 +215,11 @@
             role,
             businessName:    form.businessName?.value.trim() || "",
             businessAddress: form.businessAddress?.value.trim() || "",
+            bankName:        role === "seller" ? form.bankName.value : "",
+            accountNumber:   role === "seller" ? form.accountNumber.value.trim() : "",
+            accountName:     role === "seller" ? form.accountName.value.trim() : "",
           });
 
-          // ─── REPLACE THE FORM WITH A "CHECK YOUR EMAIL" SCREEN ───
           document.querySelector(".auth-card").innerHTML = `
             <div class="text-center" style="padding:20px 0">
               <div style="font-size:3.5rem">📧</div>

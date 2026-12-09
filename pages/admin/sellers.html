@@ -28,12 +28,11 @@
 
   <div data-footer></div>
 
-  <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../../js/firebase.js"></script>
-  
+
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
@@ -49,7 +48,6 @@
       const mount = document.getElementById("dashMain");
 
       async function render() {
-        // Fetch users from Firestore
         const snapshot = await db.collection("users").get();
         const users = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
         const sellers = users.filter(u => u.role === "seller");
@@ -59,10 +57,13 @@
         const suspended = sellers.filter(s => s.status === "suspended");
 
         const rowFor = (s) => {
-          // Get product count from Firestore (we need to fetch this, or just show a placeholder)
-          // For simplicity, let's just show a dash for now. If you want product counts, it needs an async call.
           const badge = s.status === "active" ? "success"
                       : s.status === "pending" ? "warning" : "danger";
+          
+          const bankInfo = s.bankName 
+            ? `<small>${s.bankName}<br>${s.accountNumber}<br>${s.accountName || ""}</small>`
+            : `<small class="muted" style="color:var(--danger)">⚠ No bank details</small>`;
+
           const actions = s.status === "pending"
             ? `<button class="btn btn-primary btn-sm" data-approve="${s.uid}">✓ Approve</button>
                <button class="btn btn-danger btn-sm" data-suspend="${s.uid}">Reject</button>`
@@ -78,7 +79,7 @@
               </td>
               <td>${s.phone || "—"}</td>
               <td><small>${s.businessAddress || "—"}</small></td>
-              <td>—</td> <!-- Placeholder for product count -->
+              <td>${bankInfo}</td>
               <td><span class="badge badge-${badge}">${s.status}</span></td>
               <td style="white-space:nowrap">${actions}</td>
             </tr>`;
@@ -92,7 +93,7 @@
             <h2 class="mb-16" style="color:var(--warning)">⏳ Pending Approval (${pending.length})</h2>
             <div class="table-wrap mb-24">
               <table>
-                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Products</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Bank Details</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>${pending.map(rowFor).join("")}</tbody>
               </table>
             </div>` : ""}
@@ -101,7 +102,7 @@
           ${active.length ? `
             <div class="table-wrap mb-24">
               <table>
-                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Products</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Bank Details</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>${active.map(rowFor).join("")}</tbody>
               </table>
             </div>` : `<p class="muted">No active sellers.</p>`}
@@ -110,13 +111,12 @@
             <h2 class="mb-16" style="color:var(--danger)">Suspended (${suspended.length})</h2>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Products</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Bank Details</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>${suspended.map(rowFor).join("")}</tbody>
               </table>
             </div>` : ""}
         `;
 
-        // Handle Approve button
         mount.querySelectorAll("[data-approve]").forEach(btn => {
           btn.onclick = async () => {
             const uid = btn.dataset.approve;
@@ -125,7 +125,7 @@
             try {
               await db.collection("users").doc(uid).update({ status: "active" });
               toast("Seller approved", "success");
-              render(); // Reload the page data
+              render();
             } catch (err) {
               toast("Error: " + err.message, "error");
               btn.textContent = "✓ Approve";
@@ -134,10 +134,9 @@
           };
         });
 
-        // Handle Suspend button
         mount.querySelectorAll("[data-suspend]").forEach(btn => {
           btn.onclick = async () => {
-            if (confirm("Suspend this seller? They won't be able to list products.")) {
+            if (confirm("Suspend this seller?")) {
               const uid = btn.dataset.suspend;
               try {
                 await db.collection("users").doc(uid).update({ status: "suspended" });

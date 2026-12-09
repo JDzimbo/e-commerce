@@ -15,12 +15,16 @@ function setUser(userData) {
   }
 }
 
-async function signup({ name, email, phone, password, role = "buyer", businessName = "", businessAddress = "" }) {
+async function signup({ 
+  name, email, phone, password, 
+  role = "buyer", 
+  businessName = "", businessAddress = "",
+  bankName = "", accountNumber = "", accountName = ""
+}) {
   try {
     const userCredential = await auth.createUserWithEmailAndPassword(email, password);
     const user = userCredential.user;
 
-    // 1. Send verification email
     await user.sendEmailVerification();
 
     const userData = {
@@ -28,13 +32,13 @@ async function signup({ name, email, phone, password, role = "buyer", businessNa
       name, email, phone, role,
       status: role === "seller" ? "pending" : "active",
       businessName, businessAddress,
+      bankName, accountNumber, accountName,   // ← new
+      paystackSubaccountCode: "",              // ← filled in later when admin creates subaccount
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
 
-    // Save to Firestore
     await db.collection("users").doc(user.uid).set(userData);
 
-    // 2. Sign out immediately so they have to log in after verifying
     await auth.signOut();
     setUser(null);
     
@@ -43,7 +47,6 @@ async function signup({ name, email, phone, password, role = "buyer", businessNa
     throw new Error(err.message);
   }
 }
-
 async function login(email, password) {
   try {
     const userCredential = await auth.signInWithEmailAndPassword(email, password);
