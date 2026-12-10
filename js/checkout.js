@@ -1,6 +1,11 @@
 // ============================================================
-// JDstore — Orders (Firebase Firestore)
+// JDstore — Orders + Email Confirmation (EmailJS)
 // ============================================================
+
+// Initialize EmailJS with your Public Key
+if (typeof emailjs !== 'undefined') {
+  emailjs.init("GFZCWuAoPGiChiumd");
+}
 
 async function placeOrder(shipping) {
   const user = getUser();
@@ -9,7 +14,7 @@ async function placeOrder(shipping) {
   const cart = getCart();
   if (!cart.length) throw new Error("Your cart is empty");
 
-  const products = await getProducts(); // Fetch fresh product data
+  const products = await getProducts();
   
   const items = cart.map(c => {
     const p = products.find(x => x.id === c.productId);
@@ -30,11 +35,29 @@ async function placeOrder(shipping) {
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
   };
 
-  // Save to Firestore
+  // 1. Save order to Firestore
   const docRef = await db.collection("orders").add(orderData);
-  
+  const orderId = docRef.id;
+
+  // 2. Clear cart
   clearCart();
-  return { id: docRef.id, ...orderData };
+
+  // 3. Send confirmation email (non-blocking)
+  if (typeof emailjs !== 'undefined') {
+    const templateParams = {
+      to_name: user.name || "Customer",
+      to_email: user.email,
+      order_id: orderId.slice(-6).toUpperCase(),
+      total: total.toLocaleString(),
+      payment_method: "Pay on Delivery",
+    };
+
+    emailjs.send("service_gb71yfi", "template_pdubwcn", templateParams)
+      .then(() => console.log("✅ Order confirmation email sent"))
+      .catch((err) => console.error("❌ Email failed:", err));
+  }
+
+  return { id: orderId, ...orderData };
 }
 
 async function getOrder(id) {
@@ -48,7 +71,6 @@ async function getUserOrders(userId) {
     .get();
     
   let orders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  // Sort manually because Firestore requires a composite index for where + orderBy
   orders.sort((a, b) => b.createdAt?.toMillis() - a.createdAt?.toMillis());
   return orders;
 }
