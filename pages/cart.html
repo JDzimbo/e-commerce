@@ -10,16 +10,17 @@
   <div data-navbar></div>
   <main class="container page">
     <h1 class="mb-24">Your Cart</h1>
-    <div id="cartWrap"></div>
+    <div id="cartWrap">
+      <p>Loading...</p>
+    </div>
   </main>
   <div data-footer></div>
 
-  <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../js/firebase.js"></script>
-  
+
   <script src="../js/config.js"></script>
   <script src="../js/auth.js"></script>
   <script src="../js/cart.js"></script>
@@ -31,8 +32,9 @@
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       const wrap = document.getElementById("cartWrap");
+      const user = getUser();
       
-      if (!getUser()) {
+      if (!user) {
         wrap.innerHTML = `<div class="empty">
           <div class="icon">🔒</div>
           <h2>Please sign in</h2>
@@ -43,7 +45,7 @@
       }
 
       async function render() {
-        const cart = getCart();
+        let cart = getCart();
         if (!cart.length) {
           wrap.innerHTML = `<div class="empty">
             <div class="icon">🛒</div>
@@ -53,15 +55,33 @@
           return;
         }
 
+        // Fetch all products that exist in the cart
         const products = await getProducts();
         
+        // Auto-clean ghost items (products that no longer exist)
+        const validCart = cart.filter(c => products.find(p => p.id === c.productId));
+        if (validCart.length !== cart.length) {
+          saveCart(validCart);
+          cart = validCart;
+          if (!cart.length) {
+            wrap.innerHTML = `<div class="empty">
+              <div class="icon">🛒</div>
+              <h2>Your cart is empty</h2>
+              <p>Some items are no longer available.</p>
+              <a class="btn btn-primary" href="products.html">Shop products</a>
+            </div>`;
+            return;
+          }
+        }
+
         const rows = cart.map(c => {
           const p = products.find(x => x.id === c.productId);
-          if (!p) return "";
           return `
             <div class="cart-row card mb-16 flex-between" data-id="${p.id}">
               <div class="flex gap-16" style="align-items:center;flex:1;min-width:0">
-                <img src="${p.image}" alt="" style="width:80px;height:80px;object-fit:cover;border-radius:8px">
+                ${p.image 
+                  ? `<img src="${p.image}" alt="" style="width:80px;height:80px;object-fit:cover;border-radius:8px">`
+                  : `<div style="width:80px;height:80px;background:#faf7f2;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:2rem">📦</div>`}
                 <div>
                   <strong>${p.name}</strong><br>
                   <small class="muted">${formatPrice(p.price)} each</small>
