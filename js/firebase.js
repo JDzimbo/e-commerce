@@ -1,4 +1,7 @@
-// js/firebase.js
+// ============================================================
+// JDstore — Firebase Init (App, Auth, Firestore, Storage)
+// ============================================================
+
 const firebaseConfig = {
   apiKey: "AIzaSyDNdc-F0DbBENGPAuKEvNWjt4gAHlJ82j8",
   authDomain: "jdstore-d7cb4.firebaseapp.com",
@@ -11,5 +14,7 @@ const firebaseConfig = {
 if (!firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
 }
-const auth = firebase.auth();
-const db = firebase.firestore();
+
+const auth    = firebase.auth();
+const db      = firebase.firestore();
+const storage = firebase.storage();

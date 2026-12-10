@@ -11,12 +11,13 @@
 
   <main class="container page">
     <a href="products.html" class="muted" style="display:inline-block;margin-bottom:16px;">← Back to shop</a>
-    <div id="productDetails"></div>
+    <div id="productDetails">
+      <p>Loading...</p>
+    </div>
   </main>
 
   <div data-footer></div>
 
-  <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
@@ -29,66 +30,121 @@
   <script src="../js/checkout.js"></script>
   <script src="../js/account.js"></script>
   <script src="../js/main.js"></script>
-  <script src="../js/product.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", () => {
-      const mount = document.getElementById("productDetails");
-      if (!mount) return;
 
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const mount = document.getElementById("productDetails");
       const id = new URLSearchParams(location.search).get("id");
-      const p  = getProduct(id);
-      if (!p) {
-        mount.innerHTML = `<div class="empty"><div class="icon">❓</div><h2>Product not found</h2><a class="btn btn-primary" href="products.html">Back to shop</a></div>`;
+
+      if (!id) {
+        mount.innerHTML = `
+          <div class="empty">
+            <div class="icon">❓</div>
+            <h2>Product not found</h2>
+            <p>No product ID was provided.</p>
+            <a class="btn btn-primary" href="products.html">Browse all products</a>
+          </div>`;
         return;
       }
 
-      const users   = JSON.parse(localStorage.getItem("bm_users") || "[]");
-      const seller  = users.find(u => u.id === p.sellerId);
-      const me      = getUser();
+      // Fetch product from Firestore
+      let p;
+      try {
+        const doc = await db.collection("products").doc(id).get();
+        p = doc.exists ? { id: doc.id, ...doc.data() } : null;
+      } catch (err) {
+        console.error("Failed to load product:", err);
+        p = null;
+      }
+
+      if (!p) {
+        mount.innerHTML = `
+          <div class="empty">
+            <div class="icon">📦</div>
+            <h2>Product not found</h2>
+            <p>This product may have been removed or is no longer available.</p>
+            <a class="btn btn-primary" href="products.html">Browse all products</a>
+          </div>`;
+        return;
+      }
+
+      // Fetch seller info
+      let seller = null;
+      try {
+        if (p.sellerId) {
+          const sellerDoc = await db.collection("users").doc(p.sellerId).get();
+          seller = sellerDoc.exists ? sellerDoc.data() : null;
+        }
+      } catch (err) {
+        console.warn("Could not load seller:", err);
+      }
+
+      const me = getUser();
       const isOwner = me && me.id === p.sellerId;
-      const saved   = isInWishlist(p.id);
+      const saved = isInWishlist(p.id);
+
+      const sellerName = seller
+        ? (seller.businessName || seller.name || "Unknown Seller")
+        : "Unknown Seller";
 
       const actionButtons = isOwner
         ? `<a class="btn btn-primary" href="seller/add-product.html?edit=${p.id}">✏️ Edit Product</a>
            <button class="btn btn-danger" id="delBtn">🗑 Delete</button>
            <a class="btn btn-outline" href="seller/products.html">← Back to My Products</a>`
-        : `<input id="qty" type="number" min="1" max="${p.stock}" value="1" class="form-control" style="width:90px">
+        : `<input id="qty" type="number" min="1" max="${p.stock || 1}" value="1" class="form-control" style="width:90px">
            <button class="btn btn-primary" id="addBtn">Add to Cart</button>
            <button class="btn btn-outline" id="wishBtn">${saved ? "♥ Saved" : "♡ Wishlist"}</button>`;
 
       mount.innerHTML = `
         <div class="grid grid-2" style="align-items:start">
-          <img src="${p.image}" alt="${p.name}" style="border-radius:var(--radius-lg);width:100%">
+          <div style="background:#faf7f2;border-radius:var(--radius-lg);overflow:hidden;aspect-ratio:1;display:flex;align-items:center;justify-content:center">
+            ${p.image 
+              ? `<img src="${p.image}" alt="${p.name}" style="width:100%;height:100%;object-fit:cover">`
+              : `<div style="font-size:6rem;opacity:0.3">📦</div>`}
+          </div>
           <div>
             ${isOwner ? `<div class="card mb-16" style="background:#fdf3dd;border-color:#f5d78e;padding:10px 14px">
               <small><strong>👁 Preview mode</strong> — this is how buyers see your product.</small>
             </div>` : ""}
-            <span class="cat-tag">${getCategoryName(p.category)} · ${p.sub || ""}</span>
-            <h1 style="margin:12px 0">${p.name}</h1>
-            <div class="price-lg">${formatPrice(p.price)}</div>
-            <p style="margin:16px 0">${p.desc || ""}</p>
-            <p><small>Sold by <strong>${seller ? (seller.businessName || seller.name) : "Unknown"}</strong> · In stock: ${p.stock}</small></p>
+
+            <span class="cat-tag">${getCategoryName(p.category) || "Uncategorized"}${p.sub ? " · " + p.sub : ""}</span>
+            <h1 style="margin:12px 0">${p.name || "Untitled Product"}</h1>
+            <div class="price-lg">${formatPrice(p.price || 0)}</div>
+            <p style="margin:16px 0">${p.desc || "No description provided."}</p>
+            <p><small>Sold by <strong>${sellerName}</strong> · In stock: ${p.stock ?? 0}</small></p>
             <div class="flex gap-8 mt-24" style="flex-wrap:wrap">${actionButtons}</div>
           </div>
         </div>`;
 
+      // Wire up buttons
       if (isOwner) {
-        document.getElementById("delBtn").onclick = () => {
+        document.getElementById("delBtn").onclick = async () => {
           if (confirm("Delete this product? This cannot be undone.")) {
-            deleteProduct(p.id);
-            toast("Product deleted", "info");
-            setTimeout(() => location.href = "seller/products.html", 500);
+            try {
+              await db.collection("products").doc(p.id).delete();
+              toast("Product deleted", "info");
+              setTimeout(() => location.href = "seller/products.html", 500);
+            } catch (err) {
+              toast("Error: " + err.message, "error");
+            }
           }
         };
       } else {
-        document.getElementById("addBtn").onclick = () =>
-          addToCart(p.id, Math.max(1, Number(document.getElementById("qty").value) || 1));
+        const addBtn = document.getElementById("addBtn");
+        if (addBtn) {
+          addBtn.onclick = () => {
+            const qty = Math.max(1, Number(document.getElementById("qty").value) || 1);
+            addToCart(p.id, qty);
+          };
+        }
 
         const wishBtn = document.getElementById("wishBtn");
-        wishBtn.onclick = () => {
-          const nowSaved = toggleWishlist(p.id);
-          wishBtn.textContent = nowSaved ? "♥ Saved" : "♡ Wishlist";
-        };
+        if (wishBtn) {
+          wishBtn.onclick = () => {
+            const nowSaved = toggleWishlist(p.id);
+            wishBtn.textContent = nowSaved ? "♥ Saved" : "♡ Wishlist";
+          };
+        }
       }
     });
   </script>

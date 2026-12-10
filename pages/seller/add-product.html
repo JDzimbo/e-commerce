@@ -28,12 +28,12 @@
 
   <div data-footer></div>
 
-  <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-storage-compat.js"></script>
   <script src="../../js/firebase.js"></script>
-  
+
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
@@ -44,13 +44,27 @@
 
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
-      if (!requireRole("seller")) return;
+      const localUser = getUser();
+      if (!localUser) {
+        location.href = "../login.html?redirect=seller/add-product.html";
+        return;
+      }
 
-      const user = getUser();
-      const mount = document.getElementById("dashMain");
+      const userDoc = await db.collection("users").doc(localUser.id).get();
+      if (!userDoc.exists) {
+        location.href = "../login.html";
+        return;
+      }
+      const user = { id: userDoc.id, ...userDoc.data() };
+
+      if (user.role !== "seller") {
+        toast("Sellers only", "error");
+        setTimeout(() => location.href = "dashboard.html", 800);
+        return;
+      }
 
       if (user.status === "pending") {
-        mount.innerHTML = `
+        document.getElementById("dashMain").innerHTML = `
           <h1>Add Product</h1>
           <div class="card mt-24" style="background:#fdf3dd;border-color:#f5d78e">
             <h3 style="color:var(--warning)">⏳ Awaiting Approval</h3>
@@ -62,11 +76,11 @@
 
       const editId = new URLSearchParams(location.search).get("edit");
       let editing = null;
-      
       if (editId) {
-        editing = await getProduct(editId);
+        const doc = await db.collection("products").doc(editId).get();
+        editing = doc.exists ? { id: doc.id, ...doc.data() } : null;
         if (!editing || editing.sellerId !== user.id) {
-          mount.innerHTML = `<div class="empty"><div class="icon">❌</div><h2>Product not found</h2><a class="btn btn-primary" href="products.html">Back to My Products</a></div>`;
+          document.getElementById("dashMain").innerHTML = `<div class="empty"><div class="icon">❌</div><h2>Product not found</h2><a class="btn btn-primary" href="products.html">Back to My Products</a></div>`;
           return;
         }
       }
@@ -74,7 +88,7 @@
       const catOptions = CATEGORIES.map(c =>
         `<option value="${c.slug}" ${editing && editing.category === c.slug ? "selected" : ""}>${c.name}</option>`).join("");
 
-      mount.innerHTML = `
+      document.getElementById("dashMain").innerHTML = `
         <h1>${editing ? "Edit Product" : "Add New Product"}</h1>
         <p class="muted mb-24">${editing ? "Update the details below." : "List a new item in your store."}</p>
 
@@ -107,8 +121,15 @@
           </div>
 
           <div class="form-group">
-            <label>Image URL</label>
-            <input name="image" class="form-control" placeholder="https://... (leave blank for random)" value="${editing ? editing.image : ""}">
+            <label>Product Image *</label>
+            <input type="file" name="imageFile" id="imageFile" class="form-control" accept="image/*">
+            <p class="muted" style="font-size:0.8rem;margin-top:4px">Upload a photo from your device (JPG, PNG, max 5MB)</p>
+            ${editing && editing.image ? `
+              <div style="margin-top:8px">
+                <img src="${editing.image}" style="max-width:120px;border-radius:8px">
+                <p class="muted" style="font-size:0.8rem">Current image — upload new one to replace</p>
+              </div>
+            ` : ""}
           </div>
 
           <div class="form-group">
@@ -138,13 +159,28 @@
       document.getElementById("productForm").onsubmit = async (e) => {
         e.preventDefault();
         const btn = document.getElementById("submitBtn");
+        const f = e.target;
+
+        const file = f.imageFile.files[0];
+        if (!file && !editing) {
+          return toast("Please upload a product image", "error");
+        }
+        if (file && file.size > 5 * 1024 * 1024) {
+          return toast("Image must be under 5MB", "error");
+        }
+
         btn.textContent = "Saving...";
         btn.disabled = true;
-        
-        const f = e.target;
+
         try {
-          const image = f.image.value.trim() ||
-            `https://picsum.photos/seed/prod${Date.now()}/400/300`;
+          let imageUrl = editing ? editing.image : "";
+
+          if (file) {
+            // Upload to Firebase Storage
+            const storageRef = storage.ref(`products/${user.id}/${Date.now()}_${file.name}`);
+            await storageRef.put(file);
+            imageUrl = await storageRef.getDownloadURL();
+          }
 
           const payload = {
             name: f.name.value.trim(),
@@ -152,21 +188,25 @@
             sub: f.sub.value || "",
             price: Number(f.price.value),
             stock: Number(f.stock.value),
-            image,
+            image: imageUrl,
             desc: f.desc.value.trim(),
           };
 
           if (editing) {
-            await updateProduct(editing.id, payload);
-            toast("Product updated!", "success");
+            await db.collection("products").doc(editing.id).update(payload);
+            toast("Product updated", "success");
           } else {
-            await addProduct({ ...payload, sellerId: user.id });
-            toast("Product added!", "success");
+            await db.collection("products").add({
+              ...payload,
+              sellerId: user.id,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            toast("Product added", "success");
           }
 
-          setTimeout(() => location.href = "products.html", 600);
+          setTimeout(() => location.href = "products.html", 800);
         } catch (err) {
-          toast(err.message || "Failed to save product", "error");
+          toast(err.message || "Upload failed", "error");
           btn.textContent = editing ? "Save Changes" : "Save Product";
           btn.disabled = false;
         }
