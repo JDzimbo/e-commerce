@@ -5,21 +5,92 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Orders — JDstore</title>
   <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .order-progress {
+      display: flex;
+      align-items: center;
+      margin: 20px 0;
+      gap: 0;
+    }
+    .order-progress .step {
+      flex: 1;
+      text-align: center;
+      position: relative;
+      font-size: 0.75rem;
+      color: #b8b8b8;
+    }
+    .order-progress .step .dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #e8e1d6;
+      margin: 0 auto 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 600;
+      position: relative;
+      z-index: 2;
+      border: 3px solid var(--bg);
+    }
+    .order-progress .step.done .dot {
+      background: var(--success);
+      color: #fff;
+    }
+    .order-progress .step.current .dot {
+      background: var(--primary);
+      color: #fff;
+      animation: pulse 2s infinite;
+    }
+    .order-progress .step.done { color: var(--success); font-weight: 600; }
+    .order-progress .step.current { color: var(--primary); font-weight: 600; }
+    .order-progress .line {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      width: 100%;
+      height: 3px;
+      background: #e8e1d6;
+      z-index: 1;
+    }
+    .order-progress .step.done .line { background: var(--success); }
+    .order-progress .step:last-child .line { display: none; }
+    
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(224, 122, 63, 0.5); }
+      50% { box-shadow: 0 0 0 6px rgba(224, 122, 63, 0); }
+    }
+    
+    .cancelled-banner {
+      background: #fbe4e1;
+      color: var(--danger);
+      padding: 12px 16px;
+      border-radius: 8px;
+      text-align: center;
+      font-weight: 500;
+      margin: 12px 0;
+    }
+  </style>
 </head>
 <body>
   <div data-navbar></div>
+
   <main class="container page">
     <h1 class="mb-24">My Orders</h1>
-    <div id="ordersWrap"></div>
+    <div id="ordersWrap">
+      <p>Loading...</p>
+    </div>
   </main>
+
   <div data-footer></div>
 
-  <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../js/firebase.js"></script>
-  
+
   <script src="../js/config.js"></script>
   <script src="../js/auth.js"></script>
   <script src="../js/cart.js"></script>
@@ -32,10 +103,19 @@
     document.addEventListener("DOMContentLoaded", async () => {
       const user = getUser();
       const wrap = document.getElementById("ordersWrap");
-      if (!user) { location.href = "login.html?redirect=orders.html"; return; }
+      
+      if (!user) {
+        location.href = "login.html?redirect=orders.html";
+        return;
+      }
 
-      wrap.innerHTML = "<p>Loading orders...</p>";
-      const orders = await getUserOrders(user.id);
+      // Fetch orders from Firestore
+      const snapshot = await db.collection("orders")
+        .where("userId", "==", user.id)
+        .get();
+      const orders = snapshot.docs
+        .map(doc => ({ id: doc.id, ...doc.data() }))
+        .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
 
       if (!orders.length) {
         wrap.innerHTML = `<div class="empty">
@@ -47,31 +127,83 @@
         return;
       }
 
-      const statusBadge = (s) => {
-        const map = { pending: "warning", confirmed: "info", shipped: "info", delivered: "success", cancelled: "danger" };
-        return `<span class="badge badge-${map[s] || "neutral"}">${s}</span>`;
+      const STEPS = ["pending", "confirmed", "shipped", "delivered"];
+      const statusLabels = {
+        pending: "Pending",
+        confirmed: "Confirmed",
+        shipped: "Shipped",
+        delivered: "Delivered",
+        cancelled: "Cancelled"
       };
 
-      wrap.innerHTML = orders.map(o => `
-        <div class="card mb-16">
-          <div class="flex-between mb-16">
-            <div>
-              <strong>Order #${o.id.slice(-6).toUpperCase()}</strong><br>
-              <small class="muted">${new Date(o.createdAt?.toMillis() || Date.now()).toLocaleDateString()}</small>
+      wrap.innerHTML = orders.map(o => {
+        const shortId = o.id.slice(-6).toUpperCase();
+        const currentIndex = STEPS.indexOf(o.status);
+        const isCancelled = o.status === "cancelled";
+
+        let progressHTML = "";
+        
+        if (isCancelled) {
+          progressHTML = `<div class="cancelled-banner">❌ This order was cancelled</div>`;
+        } else {
+          progressHTML = `
+            <div class="order-progress">
+              ${STEPS.map((step, idx) => {
+                const isDone = idx < currentIndex;
+                const isCurrent = idx === currentIndex;
+                const cls = isDone ? "done" : isCurrent ? "current" : "";
+                return `
+                  <div class="step ${cls}">
+                    <div class="dot">${isDone ? "✓" : idx + 1}</div>
+                    <div>${statusLabels[step]}</div>
+                    <div class="line"></div>
+                  </div>`;
+              }).join("")}
+            </div>`;
+        }
+
+        return `
+          <div class="card mb-16">
+            <div class="flex-between mb-16">
+              <div>
+                <strong>Order #${shortId}</strong><br>
+                <small class="muted">${new Date(o.createdAt?.toMillis() || 0).toLocaleDateString()}</small>
+              </div>
+              <span class="badge badge-${
+                o.status === "delivered" ? "success" :
+                o.status === "cancelled" ? "danger" :
+                o.status === "pending" ? "warning" : "info"
+              }">${statusLabels[o.status] || o.status}</span>
             </div>
-            ${statusBadge(o.status)}
-          </div>
-          ${o.items.map(i => `
-            <div class="flex-between mb-8" style="font-size:0.9rem">
-              <span>${i.name} × ${i.qty}</span>
-              <strong>${formatPrice(i.price * i.qty)}</strong>
-            </div>`).join("")}
-          <div class="divider"></div>
-          <div class="flex-between">
-            <span class="muted">${o.paymentMethod}</span>
-            <strong class="price-lg">${formatPrice(o.total)}</strong>
-          </div>
-        </div>`).join("");
+
+            ${progressHTML}
+
+            <table style="margin:12px 0">
+              <tbody>
+                ${o.items.map(i => `
+                  <tr>
+                    <td>${i.name}</td>
+                    <td style="text-align:right">× ${i.qty}</td>
+                    <td style="text-align:right">${formatPrice(i.price * i.qty)}</td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+
+            <div class="divider"></div>
+            <div class="flex-between">
+              <div>
+                <small class="muted">
+                  Deliver to: ${o.shipping?.name || ""}<br>
+                  ${o.shipping?.address || ""}, ${o.shipping?.city || ""}
+                </small>
+              </div>
+              <div style="text-align:right">
+                <small class="muted">${o.paymentMethod}</small><br>
+                <strong class="price-lg">${formatPrice(o.total)}</strong>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
     });
   </script>
 </body>
