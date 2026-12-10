@@ -64,27 +64,31 @@
 
       const mount = document.getElementById("dashMain");
       const COMMISSION_RATE = 0.05;
+      const LOW_STOCK_THRESHOLD = 5;
 
-      // Fetch products
+      // Products
       const productsSnap = await db.collection("products").where("sellerId", "==", user.id).get();
       const myProducts = productsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-      // Fetch orders containing this seller's items
+      // Low stock items
+      const lowStock = myProducts.filter(p => p.stock > 0 && p.stock <= LOW_STOCK_THRESHOLD);
+      const outOfStock = myProducts.filter(p => !p.stock || p.stock === 0);
+
+      // Orders
       const ordersSnap = await db.collection("orders").get();
       const allOrders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       const myOrders = allOrders
         .map(o => ({ ...o, items: (o.items || []).filter(i => i.sellerId === user.id) }))
         .filter(o => o.items.length > 0);
-
-      // Delivered orders = billable
       const deliveredOrders = myOrders.filter(o => o.status === "delivered");
 
+      // Earnings
       const grossSales = deliveredOrders.reduce((sum, o) =>
         sum + o.items.reduce((s, i) => s + i.price * i.qty, 0), 0);
       const commission = Math.round(grossSales * COMMISSION_RATE);
       const netEarnings = grossSales - commission;
 
-      // Fetch payouts
+      // Payouts
       const payoutsSnap = await db.collection("payouts").where("sellerId", "==", user.id).get();
       const payouts = payoutsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       const totalPaid = payouts.reduce((sum, p) => sum + p.amount, 0);
@@ -93,7 +97,48 @@
       const pendingBanner = user.status === "pending" ? `
         <div class="card mb-24" style="background:#fdf3dd;border-color:#f5d78e">
           <h3 style="color:var(--warning)">⏳ Awaiting Approval</h3>
-          <p class="muted mt-8">Your seller account is under review. You'll be able to add products once approved.</p>
+          <p class="muted mt-8">Your seller account is under review.</p>
+        </div>` : "";
+
+      const lowStockBanner = (lowStock.length || outOfStock.length) ? `
+        <div class="card mb-24" style="background:#fdf3dd;border-color:#f5d78e">
+          <div class="flex-between">
+            <div>
+              <h3 style="color:var(--warning)">⚠ Inventory Alert</h3>
+              <p class="muted mt-8">
+                ${outOfStock.length ? `<strong>${outOfStock.length} product${outOfStock.length > 1 ? "s" : ""} out of stock</strong>` : ""}
+                ${outOfStock.length && lowStock.length ? " · " : ""}
+                ${lowStock.length ? `${lowStock.length} product${lowStock.length > 1 ? "s" : ""} running low (${LOW_STOCK_THRESHOLD} or fewer)` : ""}
+              </p>
+            </div>
+            <a href="products.html?filter=lowstock" class="btn btn-primary">View Items</a>
+          </div>
+        </div>` : "";
+
+      const lowStockListHTML = (lowStock.length || outOfStock.length) ? `
+        <h2 class="mt-24 mb-16">⚠ Stock Warnings</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Product</th><th>Stock</th><th>Status</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              ${outOfStock.map(p => `
+                <tr>
+                  <td><strong>${p.name}</strong></td>
+                  <td><span class="badge badge-danger">0</span></td>
+                  <td><span class="badge badge-danger">Out of stock</span></td>
+                  <td><a href="add-product.html?edit=${p.id}" class="btn btn-outline btn-sm">Restock</a></td>
+                </tr>`).join("")}
+              ${lowStock.map(p => `
+                <tr>
+                  <td><strong>${p.name}</strong></td>
+                  <td><span class="badge badge-warning">${p.stock}</span></td>
+                  <td><span class="badge badge-warning">Low</span></td>
+                  <td><a href="add-product.html?edit=${p.id}" class="btn btn-outline btn-sm">Restock</a></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
         </div>` : "";
 
       mount.innerHTML = `
@@ -101,6 +146,7 @@
         <p class="muted mb-24">${user.businessName || "Your store"} · ${user.businessAddress || ""}</p>
 
         ${pendingBanner}
+        ${lowStockBanner}
 
         <h2 class="mb-16">📊 Store Overview</h2>
         <div class="stat-grid">
@@ -114,22 +160,20 @@
           <div class="stat-card">
             <div class="label">Gross Sales</div>
             <div class="value">${formatPrice(grossSales)}</div>
-            <small class="muted" style="font-size:0.8rem">${deliveredOrders.length} delivered orders</small>
+            <small class="muted" style="font-size:0.8rem">${deliveredOrders.length} delivered</small>
           </div>
           <div class="stat-card">
             <div class="label">Commission (${(COMMISSION_RATE*100)}%)</div>
             <div class="value">${formatPrice(commission)}</div>
-            <small class="muted" style="font-size:0.8rem">Paid to JDstore</small>
           </div>
           <div class="stat-card">
-            <div class="label">Total Paid to You</div>
+            <div class="label">Total Paid</div>
             <div class="value">${formatPrice(totalPaid)}</div>
             <small class="muted" style="font-size:0.8rem">${payouts.length} payouts</small>
           </div>
           <div class="stat-card">
             <div class="label">Pending Payout</div>
             <div class="value" style="color:${pending > 0 ? 'var(--danger)' : 'var(--success)'}">${formatPrice(pending)}</div>
-            <small class="muted" style="font-size:0.8rem">${pending > 0 ? "Awaiting payment" : "All settled"}</small>
           </div>
         </div>
 
@@ -147,6 +191,8 @@
             <p class="muted" style="font-size:0.85rem">View orders</p>
           </a>
         </div>
+
+        ${lowStockListHTML}
 
         ${payouts.length ? `
           <h2 class="mt-24 mb-16">📜 Payout History</h2>

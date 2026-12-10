@@ -21,7 +21,7 @@
       </aside>
 
       <section class="dash-main" id="dashMain">
-        <p>Loading your products...</p>
+        <p>Loading products...</p>
       </section>
     </div>
   </main>
@@ -43,15 +43,47 @@
 
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
-      if (!requireRole("seller")) return;
+      const localUser = getUser();
+      if (!localUser) {
+        location.href = "../login.html?redirect=seller/products.html";
+        return;
+      }
 
-      const user = getUser();
+      const userDoc = await db.collection("users").doc(localUser.id).get();
+      if (!userDoc.exists) {
+        location.href = "../login.html";
+        return;
+      }
+      const user = { id: userDoc.id, ...userDoc.data() };
+
+      if (user.role !== "seller") {
+        toast("Sellers only", "error");
+        setTimeout(() => location.href = "dashboard.html", 800);
+        return;
+      }
+
       const mount = document.getElementById("dashMain");
+      const LOW_STOCK_THRESHOLD = 5;
+      const urlFilter = new URLSearchParams(location.search).get("filter") || "all";
 
-      async function render() {
-        // Fetch directly from Firestore
-        const snapshot = await db.collection("products").where("sellerId", "==", user.id).get();
-        const products = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      async function render(filter) {
+        const snap = await db.collection("products").where("sellerId", "==", user.id).get();
+        let products = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        if (filter === "lowstock") {
+          products = products.filter(p => p.stock > 0 && p.stock <= LOW_STOCK_THRESHOLD);
+        } else if (filter === "outofstock") {
+          products = products.filter(p => !p.stock || p.stock === 0);
+        }
+
+        const lowCount = (await db.collection("products").where("sellerId", "==", user.id).get())
+          .docs.filter(d => {
+            const s = d.data().stock;
+            return s > 0 && s <= LOW_STOCK_THRESHOLD;
+          }).length;
+
+        const outCount = (await db.collection("products").where("sellerId", "==", user.id).get())
+          .docs.filter(d => !d.data().stock || d.data().stock === 0).length;
 
         if (!products.length) {
           mount.innerHTML = `
@@ -61,9 +93,8 @@
             </div>
             <div class="empty">
               <div class="icon">📦</div>
-              <h2>No products yet</h2>
-              <p>List your first product to start selling.</p>
-              <a class="btn btn-primary" href="add-product.html">Add Product</a>
+              <h2>${filter === "all" ? "No products yet" : "No matching products"}</h2>
+              ${filter === "all" ? `<p>List your first product to start selling.</p><a class="btn btn-primary" href="add-product.html">Add Product</a>` : ""}
             </div>`;
           return;
         }
@@ -73,41 +104,63 @@
             <h1>My Products (${products.length})</h1>
             <a href="add-product.html" class="btn btn-primary">➕ Add Product</a>
           </div>
+
+          <div class="chips mb-16">
+            <button class="chip ${filter === "all" ? "active" : ""}" data-filter="all">All</button>
+            <button class="chip ${filter === "lowstock" ? "active" : ""}" data-filter="lowstock">
+              ⚠ Low Stock (${lowCount})
+            </button>
+            <button class="chip ${filter === "outofstock" ? "active" : ""}" data-filter="outofstock">
+              ❌ Out of Stock (${outCount})
+            </button>
+          </div>
+
           <div class="table-wrap">
             <table>
               <thead>
                 <tr><th>Image</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr>
               </thead>
               <tbody>
-                ${products.map(p => `
-                  <tr data-id="${p.id}">
-                    <td><img src="${p.image || ''}" alt="" style="width:50px;height:50px;object-fit:cover;border-radius:6px"></td>
-                    <td><strong>${p.name}</strong></td>
-                    <td>${getCategoryName(p.category)}</td>
-                    <td>${formatPrice(p.price)}</td>
-                    <td>${p.stock > 0 ? p.stock : `<span class="badge badge-danger">Out</span>`}</td>
-                    <td>
-                      <a href="../product.html?id=${p.id}" class="btn btn-outline btn-sm">View</a>
-                      <a href="add-product.html?edit=${p.id}" class="btn btn-ghost btn-sm">Edit</a>
-                      <button class="btn btn-danger btn-sm" data-delete="${p.id}">Delete</button>
-                    </td>
-                  </tr>`).join("")}
+                ${products.map(p => {
+                  const stockBadge = !p.stock || p.stock === 0
+                    ? `<span class="badge badge-danger">Out</span>`
+                    : p.stock <= LOW_STOCK_THRESHOLD
+                      ? `<span class="badge badge-warning">${p.stock} ⚠</span>`
+                      : p.stock;
+                  return `
+                    <tr data-id="${p.id}">
+                      <td><img src="${p.image || ''}" alt="" style="width:50px;height:50px;object-fit:cover;border-radius:6px"></td>
+                      <td><strong>${p.name}</strong></td>
+                      <td>${getCategoryName(p.category)}</td>
+                      <td>${formatPrice(p.price)}</td>
+                      <td>${stockBadge}</td>
+                      <td>
+                        <a href="../product.html?id=${p.id}" class="btn btn-outline btn-sm">View</a>
+                        <a href="add-product.html?edit=${p.id}" class="btn btn-ghost btn-sm">Edit</a>
+                        <button class="btn btn-danger btn-sm" data-delete="${p.id}">Delete</button>
+                      </td>
+                    </tr>`;
+                }).join("")}
               </tbody>
             </table>
           </div>`;
+
+        mount.querySelectorAll("[data-filter]").forEach(chip => {
+          chip.onclick = () => render(chip.dataset.filter);
+        });
 
         mount.querySelectorAll("[data-delete]").forEach(btn => {
           btn.onclick = async () => {
             if (confirm("Delete this product?")) {
               await db.collection("products").doc(btn.dataset.delete).delete();
               toast("Product deleted", "info");
-              render();
+              render(filter);
             }
           };
         });
       }
 
-      render();
+      render(urlFilter);
     });
   </script>
 </body>
