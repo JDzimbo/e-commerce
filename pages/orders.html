@@ -6,72 +6,25 @@
   <title>My Orders — JDstore</title>
   <link rel="stylesheet" href="../css/style.css">
   <style>
-    .order-progress {
-      display: flex;
-      align-items: center;
-      margin: 20px 0;
-      gap: 0;
-    }
-    .order-progress .step {
-      flex: 1;
-      text-align: center;
-      position: relative;
-      font-size: 0.75rem;
-      color: #b8b8b8;
-    }
-    .order-progress .step .dot {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: #e8e1d6;
-      margin: 0 auto 6px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      font-size: 0.75rem;
-      font-weight: 600;
-      position: relative;
-      z-index: 2;
-      border: 3px solid var(--bg);
-    }
-    .order-progress .step.done .dot {
-      background: var(--success);
-      color: #fff;
-    }
-    .order-progress .step.current .dot {
-      background: var(--primary);
-      color: #fff;
-      animation: pulse 2s infinite;
-    }
+    .order-progress { display: flex; align-items: center; margin: 20px 0; gap: 0; }
+    .order-progress .step { flex: 1; text-align: center; position: relative; font-size: 0.75rem; color: #b8b8b8; }
+    .order-progress .step .dot { width: 24px; height: 24px; border-radius: 50%; background: #e8e1d6; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.75rem; font-weight: 600; position: relative; z-index: 2; border: 3px solid var(--bg); }
+    .order-progress .step.done .dot { background: var(--success); }
+    .order-progress .step.current .dot { background: var(--primary); animation: pulse 2s infinite; }
     .order-progress .step.done { color: var(--success); font-weight: 600; }
     .order-progress .step.current { color: var(--primary); font-weight: 600; }
-    .order-progress .line {
-      position: absolute;
-      top: 12px;
-      left: 50%;
-      width: 100%;
-      height: 3px;
-      background: #e8e1d6;
-      z-index: 1;
-    }
+    .order-progress .line { position: absolute; top: 12px; left: 50%; width: 100%; height: 3px; background: #e8e1d6; z-index: 1; }
     .order-progress .step.done .line { background: var(--success); }
     .order-progress .step:last-child .line { display: none; }
-    
-    @keyframes pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(224, 122, 63, 0.5); }
-      50% { box-shadow: 0 0 0 6px rgba(224, 122, 63, 0); }
-    }
-    
-    .cancelled-banner {
-      background: #fbe4e1;
-      color: var(--danger);
-      padding: 12px 16px;
-      border-radius: 8px;
-      text-align: center;
-      font-weight: 500;
-      margin: 12px 0;
-    }
+    @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(224,122,63,0.5); } 50% { box-shadow: 0 0 0 6px rgba(224,122,63,0); } }
+    .cancelled-banner { background: #fbe4e1; color: var(--danger); padding: 12px 16px; border-radius: 8px; text-align: center; font-weight: 500; margin: 12px 0; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+    .modal-overlay.open { display: flex; }
+    .modal-box { background: white; border-radius: 16px; max-width: 480px; width: 100%; padding: 24px; max-height: 90vh; overflow-y: auto; }
+    .claim-status { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+    .claim-status.open { background: #fdf3dd; color: var(--warning); }
+    .claim-status.resolved { background: #e3f4ea; color: var(--success); }
+    .claim-status.rejected { background: #fbe4e1; color: var(--danger); }
   </style>
 </head>
 <body>
@@ -79,10 +32,37 @@
 
   <main class="container page">
     <h1 class="mb-24">My Orders</h1>
-    <div id="ordersWrap">
-      <p>Loading...</p>
-    </div>
+    <div id="ordersWrap"><p>Loading...</p></div>
   </main>
+
+  <!-- Claim Modal -->
+  <div class="modal-overlay" id="claimModal">
+    <div class="modal-box">
+      <h2 class="mb-16">Report a Problem</h2>
+      <form id="claimForm">
+        <input type="hidden" name="orderId" id="claimOrderId">
+        <div class="form-group">
+          <label>What's the issue? *</label>
+          <select name="reason" class="form-control" required>
+            <option value="">— Select —</option>
+            <option>Item not delivered</option>
+            <option>Item arrived damaged</option>
+            <option>Wrong item received</option>
+            <option>Item not as described</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Details *</label>
+          <textarea name="details" class="form-control" required placeholder="Tell us what happened..."></textarea>
+        </div>
+        <div class="flex gap-8">
+          <button type="submit" class="btn btn-primary">Submit Claim</button>
+          <button type="button" class="btn btn-outline" onclick="document.getElementById('claimModal').classList.remove('open')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <div data-footer></div>
 
@@ -103,107 +83,146 @@
     document.addEventListener("DOMContentLoaded", async () => {
       const user = getUser();
       const wrap = document.getElementById("ordersWrap");
-      
-      if (!user) {
-        location.href = "login.html?redirect=orders.html";
-        return;
-      }
+      if (!user) { location.href = "login.html?redirect=orders.html"; return; }
 
-      // Fetch orders from Firestore
-      const snapshot = await db.collection("orders")
-        .where("userId", "==", user.id)
-        .get();
-      const orders = snapshot.docs
-        .map(doc => ({ id: doc.id, ...doc.data() }))
-        .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+      const modal = document.getElementById("claimModal");
+      const claimForm = document.getElementById("claimForm");
 
-      if (!orders.length) {
-        wrap.innerHTML = `<div class="empty">
-          <div class="icon">📦</div>
-          <h2>No orders yet</h2>
-          <p>Your completed orders will appear here.</p>
-          <a class="btn btn-primary" href="products.html">Start shopping</a>
-        </div>`;
-        return;
-      }
+      claimForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const f = e.target;
+        try {
+          await db.collection("claims").add({
+            orderId: f.orderId.value,
+            userId: user.id,
+            userName: user.name,
+            userEmail: user.email,
+            reason: f.reason.value,
+            details: f.details.value.trim(),
+            status: "open",
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          });
+          toast("Claim submitted — we'll review within 48 hours", "success", 4000);
+          modal.classList.remove("open");
+          claimForm.reset();
+          render();
+        } catch (err) {
+          toast("Failed to submit: " + err.message, "error");
+        }
+      });
 
-      const STEPS = ["pending", "confirmed", "shipped", "delivered"];
-      const statusLabels = {
-        pending: "Pending",
-        confirmed: "Confirmed",
-        shipped: "Shipped",
-        delivered: "Delivered",
-        cancelled: "Cancelled"
-      };
+      async function render() {
+        const snapshot = await db.collection("orders").where("userId", "==", user.id).get();
+        const orders = snapshot.docs
+          .map(doc => ({ id: doc.id, ...doc.data() }))
+          .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
 
-      wrap.innerHTML = orders.map(o => {
-        const shortId = o.id.slice(-6).toUpperCase();
-        const currentIndex = STEPS.indexOf(o.status);
-        const isCancelled = o.status === "cancelled";
+        // Fetch user's claims
+        const claimsSnap = await db.collection("claims").where("userId", "==", user.id).get();
+        const claims = claimsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const claimsByOrder = {};
+        claims.forEach(c => { claimsByOrder[c.orderId] = c; });
 
-        let progressHTML = "";
-        
-        if (isCancelled) {
-          progressHTML = `<div class="cancelled-banner">❌ This order was cancelled</div>`;
-        } else {
-          progressHTML = `
-            <div class="order-progress">
-              ${STEPS.map((step, idx) => {
-                const isDone = idx < currentIndex;
-                const isCurrent = idx === currentIndex;
-                const cls = isDone ? "done" : isCurrent ? "current" : "";
-                return `
-                  <div class="step ${cls}">
+        if (!orders.length) {
+          wrap.innerHTML = `<div class="empty">
+            <div class="icon">📦</div><h2>No orders yet</h2>
+            <p>Your orders will appear here.</p>
+            <a class="btn btn-primary" href="products.html">Start shopping</a>
+          </div>`;
+          return;
+        }
+
+        const STEPS = ["pending", "confirmed", "shipped", "delivered"];
+        const statusLabels = { pending: "Pending", confirmed: "Confirmed", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" };
+
+        wrap.innerHTML = orders.map(o => {
+          const shortId = o.id.slice(-6).toUpperCase();
+          const currentIndex = STEPS.indexOf(o.status);
+          const isCancelled = o.status === "cancelled";
+          const canClaim = (o.status === "shipped" || o.status === "delivered");
+          const existingClaim = claimsByOrder[o.id];
+
+          let progressHTML = isCancelled
+            ? `<div class="cancelled-banner">❌ This order was cancelled</div>`
+            : `<div class="order-progress">
+                ${STEPS.map((step, idx) => {
+                  const isDone = idx < currentIndex;
+                  const isCurrent = idx === currentIndex;
+                  const cls = isDone ? "done" : isCurrent ? "current" : "";
+                  return `<div class="step ${cls}">
                     <div class="dot">${isDone ? "✓" : idx + 1}</div>
                     <div>${statusLabels[step]}</div>
                     <div class="line"></div>
                   </div>`;
-              }).join("")}
+                }).join("")}
+              </div>`;
+
+          let claimHTML = "";
+          if (existingClaim) {
+            claimHTML = `<div class="mt-16" style="padding:10px;background:#faf7f2;border-radius:8px">
+              <small><strong>Your claim:</strong> ${existingClaim.reason} 
+              <span class="claim-status ${existingClaim.status}">${existingClaim.status}</span></small>
             </div>`;
-        }
+          } else if (canClaim) {
+            claimHTML = `<div class="mt-16">
+              <button class="btn btn-outline btn-sm" data-claim="${o.id}">⚠ Report a Problem</button>
+            </div>`;
+          }
 
-        return `
-          <div class="card mb-16">
-            <div class="flex-between mb-16">
-              <div>
-                <strong>Order #${shortId}</strong><br>
-                <small class="muted">${new Date(o.createdAt?.toMillis() || 0).toLocaleDateString()}</small>
+          return `
+            <div class="card mb-16">
+              <div class="flex-between mb-16">
+                <div>
+                  <strong>Order #${shortId}</strong><br>
+                  <small class="muted">${new Date(o.createdAt?.toMillis() || 0).toLocaleDateString()}</small>
+                </div>
+                <span class="badge badge-${
+                  o.status === "delivered" ? "success" :
+                  o.status === "cancelled" ? "danger" :
+                  o.status === "pending" ? "warning" : "info"
+                }">${statusLabels[o.status] || o.status}</span>
               </div>
-              <span class="badge badge-${
-                o.status === "delivered" ? "success" :
-                o.status === "cancelled" ? "danger" :
-                o.status === "pending" ? "warning" : "info"
-              }">${statusLabels[o.status] || o.status}</span>
-            </div>
 
-            ${progressHTML}
+              ${progressHTML}
 
-            <table style="margin:12px 0">
-              <tbody>
-                ${o.items.map(i => `
-                  <tr>
-                    <td>${i.name}</td>
-                    <td style="text-align:right">× ${i.qty}</td>
-                    <td style="text-align:right">${formatPrice(i.price * i.qty)}</td>
-                  </tr>`).join("")}
-              </tbody>
-            </table>
+              <table style="margin:12px 0">
+                <tbody>
+                  ${o.items.map(i => `
+                    <tr>
+                      <td>${i.name}</td>
+                      <td style="text-align:right">× ${i.qty}</td>
+                      <td style="text-align:right">${formatPrice(i.price * i.qty)}</td>
+                    </tr>`).join("")}
+                </tbody>
+              </table>
 
-            <div class="divider"></div>
-            <div class="flex-between">
-              <div>
-                <small class="muted">
-                  Deliver to: ${o.shipping?.name || ""}<br>
-                  ${o.shipping?.address || ""}, ${o.shipping?.city || ""}
-                </small>
+              <div class="divider"></div>
+              <div class="flex-between">
+                <div>
+                  <small class="muted">
+                    Deliver to: ${o.shipping?.name || ""}<br>
+                    ${o.shipping?.address || ""}, ${o.shipping?.city || ""}
+                  </small>
+                </div>
+                <div style="text-align:right">
+                  <small class="muted">${o.paymentMethod}</small><br>
+                  <strong class="price-lg">${formatPrice(o.total)}</strong>
+                </div>
               </div>
-              <div style="text-align:right">
-                <small class="muted">${o.paymentMethod}</small><br>
-                <strong class="price-lg">${formatPrice(o.total)}</strong>
-              </div>
-            </div>
-          </div>`;
-      }).join("");
+
+              ${claimHTML}
+            </div>`;
+        }).join("");
+
+        wrap.querySelectorAll("[data-claim]").forEach(btn => {
+          btn.onclick = () => {
+            document.getElementById("claimOrderId").value = btn.dataset.claim;
+            modal.classList.add("open");
+          };
+        });
+      }
+
+      render();
     });
   </script>
 </body>

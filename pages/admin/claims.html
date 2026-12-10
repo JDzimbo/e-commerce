@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claims — JDstore Admin</title>
+  <link rel="stylesheet" href="../../css/style.css">
+</head>
+<body>
+  <div data-navbar></div>
+
+  <main class="container">
+    <div class="dash">
+      <aside class="sidebar">
+        <h3>Admin Panel</h3>
+        <a href="dashboard.html">📊 Dashboard</a>
+        <a href="sellers.html">🏪 Sellers</a>
+        <a href="products.html">📦 Products</a>
+        <a href="orders.html">🧾 Orders</a>
+        <a href="customers.html">👥 Customers</a>
+        <a href="claims.html" class="active">⚠️ Claims</a>
+      </aside>
+
+      <section class="dash-main" id="dashMain"><p>Loading claims...</p></section>
+    </div>
+  </main>
+
+  <div data-footer></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+  <script src="../../js/firebase.js"></script>
+
+  <script src="../../js/config.js"></script>
+  <script src="../../js/auth.js"></script>
+  <script src="../../js/cart.js"></script>
+  <script src="../../js/products.js"></script>
+  <script src="../../js/checkout.js"></script>
+  <script src="../../js/account.js"></script>
+  <script src="../../js/main.js"></script>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      if (!requireRole("admin")) return;
+      const mount = document.getElementById("dashMain");
+
+      async function render() {
+        const claimsSnap = await db.collection("claims").get();
+        const claims = claimsSnap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+
+        const open = claims.filter(c => c.status === "open");
+        const resolved = claims.filter(c => c.status === "resolved");
+        const rejected = claims.filter(c => c.status === "rejected");
+
+        const rowFor = (c) => `
+          <div class="card mb-16">
+            <div class="flex-between mb-8">
+              <div>
+                <strong>${c.reason}</strong><br>
+                <small class="muted">From ${c.userName} (${c.userEmail})</small>
+              </div>
+              <span class="badge badge-${
+                c.status === "resolved" ? "success" :
+                c.status === "rejected" ? "danger" : "warning"
+              }">${c.status}</span>
+            </div>
+            <p class="mt-8">${c.details}</p>
+            <div class="flex-between mt-16">
+              <small class="muted">Order: #${c.orderId.slice(-6).toUpperCase()} · ${new Date(c.createdAt?.toMillis() || 0).toLocaleDateString()}</small>
+              ${c.status === "open" ? `
+                <div class="flex gap-8">
+                  <button class="btn btn-primary btn-sm" data-resolve="${c.id}">✓ Resolve</button>
+                  <button class="btn btn-danger btn-sm" data-reject="${c.id}">Reject</button>
+                </div>
+              ` : ""}
+            </div>
+          </div>`;
+
+        mount.innerHTML = `
+          <h1>Claims (${claims.length})</h1>
+          <p class="muted mb-24">${open.length} open · ${resolved.length} resolved · ${rejected.length} rejected</p>
+
+          ${open.length ? `
+            <h2 class="mb-16" style="color:var(--warning)">⚠️ Open Claims (${open.length})</h2>
+            ${open.map(rowFor).join("")}
+          ` : `<div class="empty"><div class="icon">✅</div><h2>No open claims</h2><p>All good!</p></div>`}
+
+          ${resolved.length ? `
+            <h2 class="mt-24 mb-16" style="color:var(--success)">✓ Resolved (${resolved.length})</h2>
+            ${resolved.map(rowFor).join("")}
+          ` : ""}
+
+          ${rejected.length ? `
+            <h2 class="mt-24 mb-16" style="color:var(--danger)">✗ Rejected (${rejected.length})</h2>
+            ${rejected.map(rowFor).join("")}
+          ` : ""}
+        `;
+
+        mount.querySelectorAll("[data-resolve]").forEach(btn => {
+          btn.onclick = async () => {
+            await db.collection("claims").doc(btn.dataset.resolve).update({
+              status: "resolved",
+              resolvedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            toast("Claim resolved", "success");
+            render();
+          };
+        });
+
+        mount.querySelectorAll("[data-reject]").forEach(btn => {
+          btn.onclick = async () => {
+            if (confirm("Reject this claim?")) {
+              await db.collection("claims").doc(btn.dataset.reject).update({
+                status: "rejected",
+                resolvedAt: firebase.firestore.FieldValue.serverTimestamp()
+              });
+              toast("Claim rejected", "info");
+              render();
+            }
+          };
+        });
+      }
+
+      render();
+    });
+  </script>
+</body>
+</html>
