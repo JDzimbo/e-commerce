@@ -1,8 +1,7 @@
 // ============================================================
-// JDstore — Orders + Email Confirmation (EmailJS)
+// JDstore — Orders + Buyer & Seller Email Notifications
 // ============================================================
 
-// Initialize EmailJS with your Public Key
 if (typeof emailjs !== 'undefined') {
   emailjs.init("GFZCWuAoPGiChiumd");
 }
@@ -26,35 +25,79 @@ async function placeOrder(shipping) {
   const delivery = subtotal >= CONFIG.FREE_DELIVERY_OVER ? 0 : CONFIG.DELIVERY_FEE;
   const total = subtotal + delivery;
 
+  const sellerIds = [...new Set(items.map(i => i.sellerId))];
+
   const orderData = {
     userId: user.id,
     items, subtotal, delivery, total,
+    sellerIds,
     status: "pending",
     paymentMethod: "Pay on Delivery",
     shipping,
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
   };
 
-  // 1. Save order to Firestore
+  // 1. Save order
   const docRef = await db.collection("orders").add(orderData);
   const orderId = docRef.id;
+  const shortId = orderId.slice(-6).toUpperCase();
 
   // 2. Clear cart
   clearCart();
 
-  // 3. Send confirmation email (non-blocking)
+  // 3. Send BUYER confirmation email
   if (typeof emailjs !== 'undefined') {
-    const templateParams = {
+    const buyerParams = {
       to_name: user.name || "Customer",
       to_email: user.email,
-      order_id: orderId.slice(-6).toUpperCase(),
+      order_id: shortId,
       total: total.toLocaleString(),
       payment_method: "Pay on Delivery",
     };
 
-   emailjs.send("service_xmv3r2h", "template_pdubwcn", templateParams)
-      .then(() => console.log("✅ Order confirmation email sent"))
-      .catch((err) => console.error("❌ Email failed:", err));
+    emailjs.send("service_xmv3r2h", "template_pdubwcn", buyerParams)
+      .then(() => console.log("✅ Buyer email sent"))
+      .catch((err) => console.error("❌ Buyer email failed:", err));
+  }
+
+  // 4. Send SELLER notification emails
+  if (typeof emailjs !== 'undefined' && sellerIds.length) {
+    for (const sellerId of sellerIds) {
+      try {
+        const sellerDoc = await db.collection("users").doc(sellerId).get();
+        if (!sellerDoc.exists) continue;
+
+        const seller = sellerDoc.data();
+        if (!seller.email) continue;
+
+        const sellerItems = items.filter(i => i.sellerId === sellerId);
+        const sellerGross = sellerItems.reduce((s, i) => s + i.price * i.qty, 0);
+        const sellerEarnings = sellerGross - Math.round(sellerGross * 0.05);
+        
+        const itemsList = sellerItems
+          .map(i => `- ${i.name} × ${i.qty} = ₦${(i.price * i.qty).toLocaleString()}`)
+          .join("\n");
+
+        const sellerParams = {
+          seller_name: seller.businessName || seller.name || "Seller",
+          seller_email: seller.email,
+          order_id: shortId,
+          buyer_name: user.name || "Customer",
+          buyer_phone: shipping.phone || user.phone || "",
+          shipping_address: shipping.address,
+          shipping_city: shipping.city,
+          items_list: itemsList,
+          seller_earnings: `₦${sellerEarnings.toLocaleString()}`,
+        };
+
+        emailjs.send("service_xmv3r2h", "template_kdefo6j", sellerParams)
+          .then(() => console.log(`✅ Seller email sent to ${seller.email}`))
+          .catch((err) => console.error(`❌ Seller email failed for ${seller.email}:`, err));
+          
+      } catch (err) {
+        console.error("❌ Error notifying seller:", err);
+      }
+    }
   }
 
   return { id: orderId, ...orderData };
