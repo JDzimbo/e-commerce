@@ -52,7 +52,7 @@ async function placeOrder(shipping) {
       payment_method: "Pay on Delivery",
     };
 
-    emailjs.send("service_gb71yfi", "template_pdubwcn", templateParams)
+   emailjs.send("service_xmv3r2h", "template_pdubwcn", templateParams)
       .then(() => console.log("✅ Order confirmation email sent"))
       .catch((err) => console.error("❌ Email failed:", err));
   }
