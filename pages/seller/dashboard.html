@@ -21,7 +21,7 @@
       </aside>
 
       <section class="dash-main" id="dashMain">
-        <p>Loading...</p>
+        <p>Loading dashboard...</p>
       </section>
     </div>
   </main>
@@ -32,6 +32,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../../js/firebase.js"></script>
+
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
@@ -42,15 +43,12 @@
 
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
-      const mount = document.getElementById("dashMain");
       const localUser = getUser();
-
       if (!localUser) {
         location.href = "../login.html?redirect=seller/dashboard.html";
         return;
       }
 
-      // 🔥 Fresh data from Firestore (bypass localStorage cache)
       const userDoc = await db.collection("users").doc(localUser.id).get();
       if (!userDoc.exists) {
         location.href = "../login.html";
@@ -64,26 +62,38 @@
         return;
       }
 
-      // 🔥 Query products by this seller's ID
-      const productsSnap = await db.collection("products")
-        .where("sellerId", "==", user.id)
-        .get();
+      const mount = document.getElementById("dashMain");
+      const COMMISSION_RATE = 0.05;
+
+      // Fetch products
+      const productsSnap = await db.collection("products").where("sellerId", "==", user.id).get();
       const myProducts = productsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-      // 🔥 Query orders
+      // Fetch orders containing this seller's items
       const ordersSnap = await db.collection("orders").get();
       const allOrders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       const myOrders = allOrders
         .map(o => ({ ...o, items: (o.items || []).filter(i => i.sellerId === user.id) }))
         .filter(o => o.items.length > 0);
 
-      const revenue = myOrders.reduce((sum, o) =>
+      // Delivered orders = billable
+      const deliveredOrders = myOrders.filter(o => o.status === "delivered");
+
+      const grossSales = deliveredOrders.reduce((sum, o) =>
         sum + o.items.reduce((s, i) => s + i.price * i.qty, 0), 0);
+      const commission = Math.round(grossSales * COMMISSION_RATE);
+      const netEarnings = grossSales - commission;
+
+      // Fetch payouts
+      const payoutsSnap = await db.collection("payouts").where("sellerId", "==", user.id).get();
+      const payouts = payoutsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const totalPaid = payouts.reduce((sum, p) => sum + p.amount, 0);
+      const pending = netEarnings - totalPaid;
 
       const pendingBanner = user.status === "pending" ? `
         <div class="card mb-24" style="background:#fdf3dd;border-color:#f5d78e">
           <h3 style="color:var(--warning)">⏳ Awaiting Approval</h3>
-          <p class="muted mt-8">Your seller account is under review.</p>
+          <p class="muted mt-8">Your seller account is under review. You'll be able to add products once approved.</p>
         </div>` : "";
 
       mount.innerHTML = `
@@ -92,11 +102,35 @@
 
         ${pendingBanner}
 
+        <h2 class="mb-16">📊 Store Overview</h2>
         <div class="stat-grid">
           <div class="stat-card"><div class="label">Products</div><div class="value">${myProducts.length}</div></div>
           <div class="stat-card"><div class="label">Orders</div><div class="value">${myOrders.length}</div></div>
-          <div class="stat-card"><div class="label">Revenue</div><div class="value">${formatPrice(revenue)}</div></div>
-          <div class="stat-card"><div class="label">Account Status</div><div class="value" style="font-size:1.2rem;text-transform:capitalize">${user.status}</div></div>
+          <div class="stat-card"><div class="label">Account</div><div class="value" style="font-size:1.2rem;text-transform:capitalize">${user.status}</div></div>
+        </div>
+
+        <h2 class="mt-24 mb-16">💰 Earnings & Payouts</h2>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="label">Gross Sales</div>
+            <div class="value">${formatPrice(grossSales)}</div>
+            <small class="muted" style="font-size:0.8rem">${deliveredOrders.length} delivered orders</small>
+          </div>
+          <div class="stat-card">
+            <div class="label">Commission (${(COMMISSION_RATE*100)}%)</div>
+            <div class="value">${formatPrice(commission)}</div>
+            <small class="muted" style="font-size:0.8rem">Paid to JDstore</small>
+          </div>
+          <div class="stat-card">
+            <div class="label">Total Paid to You</div>
+            <div class="value">${formatPrice(totalPaid)}</div>
+            <small class="muted" style="font-size:0.8rem">${payouts.length} payouts</small>
+          </div>
+          <div class="stat-card">
+            <div class="label">Pending Payout</div>
+            <div class="value" style="color:${pending > 0 ? 'var(--danger)' : 'var(--success)'}">${formatPrice(pending)}</div>
+            <small class="muted" style="font-size:0.8rem">${pending > 0 ? "Awaiting payment" : "All settled"}</small>
+          </div>
         </div>
 
         <div class="grid grid-3 mt-24">
@@ -113,6 +147,23 @@
             <p class="muted" style="font-size:0.85rem">View orders</p>
           </a>
         </div>
+
+        ${payouts.length ? `
+          <h2 class="mt-24 mb-16">📜 Payout History</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th></tr></thead>
+              <tbody>
+                ${payouts.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)).map(p => `
+                  <tr>
+                    <td>${new Date(p.createdAt?.toMillis() || 0).toLocaleDateString()}</td>
+                    <td><strong>${formatPrice(p.amount)}</strong></td>
+                    <td>${p.method || "Bank Transfer"}</td>
+                    <td><small>${p.reference || "—"}</small></td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>` : ""}
       `;
     });
   </script>

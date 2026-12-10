@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sellers — JDstore Admin</title>
+  <title>Sellers & Payouts — JDstore Admin</title>
   <link rel="stylesheet" href="../../css/style.css">
 </head>
 <body>
@@ -46,20 +46,57 @@
       if (!requireRole("admin")) return;
 
       const mount = document.getElementById("dashMain");
+      const COMMISSION_RATE = 0.05; // 5% commission
 
       async function render() {
-        const snapshot = await db.collection("users").get();
-        const users = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
+        // Fetch all data
+        const usersSnap = await db.collection("users").get();
+        const users = usersSnap.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
         const sellers = users.filter(u => u.role === "seller");
-        
-        const pending = sellers.filter(s => s.status === "pending");
-        const active  = sellers.filter(s => s.status === "active");
-        const suspended = sellers.filter(s => s.status === "suspended");
+
+        const ordersSnap = await db.collection("orders").get();
+        const orders = ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        const payoutsSnap = await db.collection("payouts").get();
+        const payouts = payoutsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        // Compute per-seller stats
+        const stats = sellers.map(s => {
+          // All orders containing this seller's items
+          const sellerOrders = orders
+            .filter(o => o.status === "delivered") // only delivered orders count for payout
+            .map(o => ({
+              ...o,
+              items: o.items.filter(i => i.sellerId === s.uid)
+            }))
+            .filter(o => o.items.length > 0);
+
+          const grossSales = sellerOrders.reduce((sum, o) =>
+            sum + o.items.reduce((s2, i) => s2 + i.price * i.qty, 0), 0);
+          const commission = Math.round(grossSales * COMMISSION_RATE);
+          const netEarnings = grossSales - commission;
+
+          const sellerPayouts = payouts.filter(p => p.sellerId === s.uid);
+          const totalPaid = sellerPayouts.reduce((sum, p) => sum + p.amount, 0);
+          const pending = netEarnings - totalPaid;
+
+          return {
+            ...s,
+            grossSales, commission, netEarnings,
+            totalPaid, pending,
+            orderCount: sellerOrders.length,
+            payouts: sellerPayouts.sort((a, b) => 
+              (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0))
+          };
+        });
+
+        const pending = stats.filter(s => s.status === "pending");
+        const active  = stats.filter(s => s.status === "active");
+        const suspended = stats.filter(s => s.status === "suspended");
 
         const rowFor = (s) => {
           const badge = s.status === "active" ? "success"
                       : s.status === "pending" ? "warning" : "danger";
-          
           const bankInfo = s.bankName 
             ? `<small>${s.bankName}<br>${s.accountNumber}<br>${s.accountName || ""}</small>`
             : `<small class="muted" style="color:var(--danger)">⚠ No bank details</small>`;
@@ -70,30 +107,50 @@
             : s.status === "active"
               ? `<button class="btn btn-outline btn-sm" data-suspend="${s.uid}">Suspend</button>`
               : `<button class="btn btn-primary btn-sm" data-approve="${s.uid}">Reactivate</button>`;
-          
+
+          const payoutButton = s.pending > 0 && s.status === "active"
+            ? `<button class="btn btn-primary btn-sm" data-payout="${s.uid}">💰 Pay ₦${s.pending.toLocaleString()}</button>`
+            : s.pending === 0 && s.netEarnings > 0
+              ? `<span class="badge badge-success">✓ Fully paid</span>`
+              : `<span class="badge badge-neutral">No sales yet</span>`;
+
           return `
             <tr>
               <td>
                 <strong>${s.businessName || s.name}</strong><br>
                 <small class="muted">${s.name} · ${s.email}</small>
               </td>
-              <td>${s.phone || "—"}</td>
-              <td><small>${s.businessAddress || "—"}</small></td>
               <td>${bankInfo}</td>
+              <td>
+                <small>
+                  Sales: <strong>₦${s.grossSales.toLocaleString()}</strong><br>
+                  Commission: ₦${s.commission.toLocaleString()}<br>
+                  Paid: ₦${s.totalPaid.toLocaleString()}<br>
+                  <span style="color:${s.pending > 0 ? 'var(--danger)' : 'var(--success)'}">
+                    <strong>Pending: ₦${s.pending.toLocaleString()}</strong>
+                  </span>
+                </small>
+              </td>
               <td><span class="badge badge-${badge}">${s.status}</span></td>
-              <td style="white-space:nowrap">${actions}</td>
+              <td style="white-space:nowrap">
+                ${payoutButton}<br>
+                <small style="display:inline-block;margin-top:6px">${actions}</small>
+              </td>
             </tr>`;
         };
 
         mount.innerHTML = `
           <h1>Sellers (${sellers.length})</h1>
-          <p class="muted mb-24">${active.length} active · ${pending.length} pending · ${suspended.length} suspended</p>
+          <p class="muted mb-24">
+            ${active.length} active · ${pending.length} pending · ${suspended.length} suspended
+            · Commission rate: <strong>${(COMMISSION_RATE * 100)}%</strong>
+          </p>
 
           ${pending.length ? `
             <h2 class="mb-16" style="color:var(--warning)">⏳ Pending Approval (${pending.length})</h2>
             <div class="table-wrap mb-24">
               <table>
-                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Bank Details</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Business</th><th>Bank</th><th>Earnings</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>${pending.map(rowFor).join("")}</tbody>
               </table>
             </div>` : ""}
@@ -102,7 +159,7 @@
           ${active.length ? `
             <div class="table-wrap mb-24">
               <table>
-                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Bank Details</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Business</th><th>Bank</th><th>Earnings</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>${active.map(rowFor).join("")}</tbody>
               </table>
             </div>` : `<p class="muted">No active sellers.</p>`}
@@ -111,24 +168,46 @@
             <h2 class="mb-16" style="color:var(--danger)">Suspended (${suspended.length})</h2>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Business</th><th>Phone</th><th>Address</th><th>Bank Details</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Business</th><th>Bank</th><th>Earnings</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>${suspended.map(rowFor).join("")}</tbody>
+              </table>
+            </div>` : ""}
+
+          ${active.filter(s => s.payouts.length > 0).length ? `
+            <h2 class="mt-24 mb-16">Recent Payouts</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Date</th><th>Seller</th><th>Amount</th><th>Method</th><th>Reference</th></tr></thead>
+                <tbody>
+                  ${active.flatMap(s => s.payouts).sort((a, b) => 
+                    (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)
+                  ).slice(0, 20).map(p => {
+                    const seller = active.find(s => s.uid === p.sellerId);
+                    return `
+                      <tr>
+                        <td>${new Date(p.createdAt?.toMillis() || 0).toLocaleDateString()}</td>
+                        <td>${seller ? (seller.businessName || seller.name) : "—"}</td>
+                        <td><strong>₦${p.amount.toLocaleString()}</strong></td>
+                        <td>${p.method || "Bank Transfer"}</td>
+                        <td><small>${p.reference || "—"}</small></td>
+                      </tr>`;
+                  }).join("")}
+                </tbody>
               </table>
             </div>` : ""}
         `;
 
+        // Wire up approve/suspend buttons
         mount.querySelectorAll("[data-approve]").forEach(btn => {
           btn.onclick = async () => {
-            const uid = btn.dataset.approve;
             btn.textContent = "...";
             btn.disabled = true;
             try {
-              await db.collection("users").doc(uid).update({ status: "active" });
+              await db.collection("users").doc(btn.dataset.approve).update({ status: "active" });
               toast("Seller approved", "success");
               render();
             } catch (err) {
               toast("Error: " + err.message, "error");
-              btn.textContent = "✓ Approve";
               btn.disabled = false;
             }
           };
@@ -137,14 +216,50 @@
         mount.querySelectorAll("[data-suspend]").forEach(btn => {
           btn.onclick = async () => {
             if (confirm("Suspend this seller?")) {
-              const uid = btn.dataset.suspend;
               try {
-                await db.collection("users").doc(uid).update({ status: "suspended" });
+                await db.collection("users").doc(btn.dataset.suspend).update({ status: "suspended" });
                 toast("Seller suspended", "info");
                 render();
               } catch (err) {
                 toast("Error: " + err.message, "error");
               }
+            }
+          };
+        });
+
+        // Wire up payout buttons
+        mount.querySelectorAll("[data-payout]").forEach(btn => {
+          btn.onclick = async () => {
+            const sellerId = btn.dataset.payout;
+            const seller = active.find(s => s.uid === sellerId);
+            if (!seller) return;
+
+            const amountStr = prompt(
+              `Pay ${seller.businessName || seller.name}\n\n` +
+              `Pending: ₦${seller.pending.toLocaleString()}\n` +
+              `Enter amount to pay (₦):`,
+              seller.pending
+            );
+            if (!amountStr) return;
+
+            const amount = Number(amountStr);
+            if (!amount || amount <= 0) return toast("Invalid amount", "error");
+
+            const reference = prompt("Bank transfer reference / note (optional):", "") || "";
+            const method = "Bank Transfer";
+
+            try {
+              await db.collection("payouts").add({
+                sellerId,
+                amount,
+                method,
+                reference,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+              });
+              toast(`Paid ₦${amount.toLocaleString()} to ${seller.businessName || seller.name}`, "success");
+              render();
+            } catch (err) {
+              toast("Error: " + err.message, "error");
             }
           };
         });
