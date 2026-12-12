@@ -78,6 +78,19 @@
 
       const me = getUser();
       const isOwner = me && me.id === p.sellerId;
+      // GA4: track product view
+if (typeof gtag !== 'undefined') {
+  gtag('event', 'view_item', {
+    currency: 'NGN',
+    value: p.price || 0,
+    items: [{
+      item_id: p.id,
+      item_name: p.name,
+      item_category: p.category || '',
+      price: p.price || 0
+    }]
+  });
+}
       const saved = me ? await isInWishlist(p.id) : false;
       const sellerName = seller ? (seller.businessName || seller.name) : "Unknown";
       const ratingAvg = p.ratingAvg || 0;

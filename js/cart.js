@@ -25,7 +25,7 @@ function cartCount() {
   return getCart().reduce((s, i) => s + i.qty, 0);
 }
 
-function addToCart(productId, qty = 1) {
+async function addToCart(productId, qty = 1) {
   if (!getUser()) {
     toast("Please sign in to add to cart", "error");
     setTimeout(() => location.href = pathToRoot() + "pages/login.html", 700);
@@ -37,8 +37,30 @@ function addToCart(productId, qty = 1) {
   else cart.push({ productId, qty });
   saveCart(cart);
   toast("Added to cart", "success");
-}
 
+  // GA4: track add_to_cart
+  if (typeof gtag !== 'undefined') {
+    try {
+      const products = await getProducts();
+      const p = products.find(x => x.id === productId);
+      if (p) {
+        gtag('event', 'add_to_cart', {
+          currency: 'NGN',
+          value: p.price * qty,
+          items: [{
+            item_id: p.id,
+            item_name: p.name,
+            item_category: p.category || '',
+            price: p.price,
+            quantity: qty
+          }]
+        });
+      }
+    } catch (err) {
+      console.warn("GA4 add_to_cart failed:", err);
+    }
+  }
+}
 function updateCartQty(productId, qty) {
   saveCart(getCart().map(i =>
     i.productId === productId ? { ...i, qty: Math.max(1, qty) } : i

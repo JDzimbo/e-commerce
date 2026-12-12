@@ -207,6 +207,25 @@
         }
       });
 
+      // GA4: track begin_checkout
+      if (typeof gtag !== 'undefined') {
+        gtag('event', 'begin_checkout', {
+          currency: 'NGN',
+          value: subtotal,
+          items: cart.map(c => {
+            const p = products.find(x => x.id === c.productId);
+            return p ? {
+              item_id: p.id,
+              item_name: p.name,
+              item_category: p.category || '',
+              price: p.price,
+              quantity: c.qty
+            } : null;
+          }).filter(Boolean)
+        });
+        console.log("✅ GA4 begin_checkout event sent");
+      }
+
       // Submit handler
       document.getElementById("checkoutForm").onsubmit = async (e) => {
         e.preventDefault();
