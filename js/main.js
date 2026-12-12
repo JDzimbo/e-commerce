@@ -1,5 +1,5 @@
 // ============================================================
-// JDstore — Shared UI helpers + navbar/footer + WhatsApp button
+// JDstore — Shared UI helpers + navbar/footer + WhatsApp + Autocomplete
 // Load AFTER config.js, auth.js, cart.js, products.js
 // ============================================================
 
@@ -51,7 +51,8 @@ function buildNavbar() {
         <a href="${root}index.html" class="logo">JD<span>store</span></a>
         <form class="search-bar"
               onsubmit="event.preventDefault(); location.href='${root}pages/products.html?q='+encodeURIComponent(this.q.value)">
-          <input name="q" placeholder="Search products…">
+          <input name="q" id="searchInput" placeholder="Search products…" autocomplete="off" oninput="handleSearchInput(this.value)">
+          <div id="searchSuggestions" class="search-suggestions" style="display:none"></div>
           <button type="submit">🔍</button>
         </form>
         <nav class="nav-links">
@@ -103,14 +104,12 @@ function buildFooter() {
 
 // Floating WhatsApp button
 function injectWhatsAppButton() {
-  const phone = "2348140755356"; // Your WhatsApp business number
+  const phone = "2348140755356";
 
-  // Don't show on admin/seller pages (internal only)
   if (location.pathname.includes("/admin/") || location.pathname.includes("/seller/")) {
     return;
   }
 
-  // Build pre-filled message
   let message = "Hi JDstore, I'd like to make an enquiry.";
   if (location.pathname.includes("product.html")) {
     const id = new URLSearchParams(location.search).get("id");
@@ -135,6 +134,73 @@ function injectWhatsAppButton() {
   document.body.appendChild(btn);
 }
 
+// ============================================================
+// Search Autocomplete
+// ============================================================
+
+let searchTimeout;
+let cachedProductsForSearch = null;
+
+async function handleSearchInput(query) {
+  clearTimeout(searchTimeout);
+  const box = document.getElementById("searchSuggestions");
+  if (!box) return;
+
+  const q = query.trim();
+  if (q.length < 2) {
+    box.style.display = "none";
+    return;
+  }
+
+  searchTimeout = setTimeout(async () => {
+    try {
+      if (!cachedProductsForSearch) {
+        cachedProductsForSearch = await getProducts();
+      }
+
+      const matches = cachedProductsForSearch
+        .filter(p => 
+          p.name.toLowerCase().includes(q.toLowerCase()) ||
+          (p.desc || "").toLowerCase().includes(q.toLowerCase())
+        )
+        .slice(0, 6);
+
+      if (!matches.length) {
+        box.innerHTML = `<div class="suggestion-empty">No products found</div>`;
+        box.style.display = "block";
+        return;
+      }
+
+      box.innerHTML = matches.map(p => `
+        <a href="${pathToRoot()}pages/product.html?id=${p.id}" class="suggestion-item">
+          <div class="suggestion-image">
+            ${p.image 
+              ? `<img src="${p.image}" alt="">` 
+              : `<div style="font-size:1.2rem;opacity:0.4">📦</div>`}
+          </div>
+          <div class="suggestion-info">
+            <div class="suggestion-name">${p.name}</div>
+            <div class="suggestion-price">${formatPrice(p.price)}</div>
+          </div>
+        </a>
+      `).join("");
+      box.style.display = "block";
+    } catch (err) {
+      console.error("Search failed:", err);
+    }
+  }, 250);
+}
+
+// Close suggestions when clicking outside
+document.addEventListener("click", (e) => {
+  const box = document.getElementById("searchSuggestions");
+  const input = document.getElementById("searchInput");
+  if (box && input && !input.contains(e.target) && !box.contains(e.target)) {
+    box.style.display = "none";
+  }
+});
+
+// Logout handler
 document.addEventListener("click", async (e) => {
   if (e.target.matches("[data-logout]")) {
     e.preventDefault();
