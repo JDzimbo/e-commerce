@@ -1,5 +1,5 @@
 // ============================================================
-// JDstore — Orders + Buyer & Seller Email Notifications
+// JDstore — Orders + Email Notifications + GA4 Purchase Event
 // ============================================================
 
 if (typeof emailjs !== 'undefined') {
@@ -98,6 +98,24 @@ async function placeOrder(shipping) {
         console.error("❌ Error notifying seller:", err);
       }
     }
+  }
+
+  // 5. Send purchase event to Google Analytics (GA4)
+  if (typeof gtag !== 'undefined') {
+    gtag('event', 'purchase', {
+      transaction_id: shortId,
+      value: total,
+      currency: 'NGN',
+      tax: 0,
+      shipping: delivery,
+      items: items.map(i => ({
+        item_id: i.productId,
+        item_name: i.name,
+        price: i.price,
+        quantity: i.qty
+      }))
+    });
+    console.log("✅ GA4 purchase event sent");
   }
 
   return { id: orderId, ...orderData };
