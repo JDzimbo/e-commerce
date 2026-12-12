@@ -159,10 +159,18 @@
 
           let claimHTML = "";
           if (existingClaim) {
-            claimHTML = `<div class="mt-16" style="padding:10px;background:#faf7f2;border-radius:8px">
-              <small><strong>Your claim:</strong> ${existingClaim.reason} 
-              <span class="claim-status ${existingClaim.status}">${existingClaim.status}</span></small>
-            </div>`;
+            claimHTML = `
+              <div class="mt-16" style="padding:12px 16px;background:#faf7f2;border-radius:8px">
+                <div class="flex-between">
+                  <small><strong>Your claim:</strong> ${existingClaim.reason}</small>
+                  <span class="claim-status ${existingClaim.status}">${existingClaim.status}</span>
+                </div>
+                ${existingClaim.resolutionNote ? `
+                  <div class="mt-8" style="padding:10px 12px;background:${existingClaim.status === 'resolved' ? '#e3f4ea' : '#fbe4e1'};border-left:4px solid ${existingClaim.status === 'resolved' ? 'var(--success)' : 'var(--danger)'};border-radius:6px">
+                    <small><strong>${existingClaim.status === 'resolved' ? 'Resolution' : 'Reason'}:</strong> ${existingClaim.resolutionNote}</small>
+                  </div>
+                ` : ""}
+              </div>`;
           } else if (canClaim) {
             claimHTML = `<div class="mt-16">
               <button class="btn btn-outline btn-sm" data-claim="${o.id}">⚠ Report a Problem</button>
