@@ -1,14 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <link rel="manifest" href="../../manifest.json">
-  <meta name="theme-color" content="#e07a3f">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="JDstore">
-  <link rel="apple-touch-icon" href="../../icons/icon-192.png">
-
   <script src="https://js.sentry-cdn.com/41341fb45574038f30826d1d639c1395.min.js" crossorigin="anonymous"></script>
-  <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-M8ZP1Y65YG"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -19,6 +12,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Products — JDstore</title>
+  <link rel="manifest" href="../../manifest.json">
+  <meta name="theme-color" content="#e07a3f">
   <link rel="stylesheet" href="../../css/style.css">
 </head>
 <body>
@@ -52,6 +47,7 @@
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
   <script src="../../js/products.js"></script>
+  <script src="../../js/reviews.js"></script>
   <script src="../../js/checkout.js"></script>
   <script src="../../js/account.js"></script>
   <script src="../../js/main.js"></script>
@@ -83,41 +79,43 @@
 
       async function render(filter) {
         const snap = await db.collection("products").where("sellerId", "==", user.id).get();
-        let products = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        let allProducts = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
+        const lowCount = allProducts.filter(p => p.stock > 0 && p.stock <= LOW_STOCK_THRESHOLD).length;
+        const outCount = allProducts.filter(p => !p.stock || p.stock === 0).length;
+
+        let products = allProducts;
         if (filter === "lowstock") {
-          products = products.filter(p => p.stock > 0 && p.stock <= LOW_STOCK_THRESHOLD);
+          products = allProducts.filter(p => p.stock > 0 && p.stock <= LOW_STOCK_THRESHOLD);
         } else if (filter === "outofstock") {
-          products = products.filter(p => !p.stock || p.stock === 0);
+          products = allProducts.filter(p => !p.stock || p.stock === 0);
         }
-
-        const lowCount = (await db.collection("products").where("sellerId", "==", user.id).get())
-          .docs.filter(d => {
-            const s = d.data().stock;
-            return s > 0 && s <= LOW_STOCK_THRESHOLD;
-          }).length;
-
-        const outCount = (await db.collection("products").where("sellerId", "==", user.id).get())
-          .docs.filter(d => !d.data().stock || d.data().stock === 0).length;
 
         if (!products.length) {
           mount.innerHTML = `
             <div class="flex-between mb-24">
               <h1>My Products</h1>
-              <a href="add-product.html" class="btn btn-primary">➕ Add Product</a>
+              <div class="flex gap-8">
+                <a href="add-product.html" class="btn btn-primary">➕ Add Product</a>
+                <button class="btn btn-outline" id="bulkUploadBtn">📤 Bulk Upload</button>
+              </div>
             </div>
             <div class="empty">
               <div class="icon">📦</div>
               <h2>${filter === "all" ? "No products yet" : "No matching products"}</h2>
               ${filter === "all" ? `<p>List your first product to start selling.</p><a class="btn btn-primary" href="add-product.html">Add Product</a>` : ""}
             </div>`;
+          document.getElementById("bulkUploadBtn").onclick = showBulkUploadModal;
           return;
         }
 
         mount.innerHTML = `
           <div class="flex-between mb-24">
             <h1>My Products (${products.length})</h1>
-            <a href="add-product.html" class="btn btn-primary">➕ Add Product</a>
+            <div class="flex gap-8">
+              <a href="add-product.html" class="btn btn-primary">➕ Add Product</a>
+              <button class="btn btn-outline" id="bulkUploadBtn">📤 Bulk Upload</button>
+            </div>
           </div>
 
           <div class="chips mb-16">
@@ -160,6 +158,8 @@
             </table>
           </div>`;
 
+        document.getElementById("bulkUploadBtn").onclick = showBulkUploadModal;
+
         mount.querySelectorAll("[data-filter]").forEach(chip => {
           chip.onclick = () => render(chip.dataset.filter);
         });
@@ -173,6 +173,199 @@
             }
           };
         });
+      }
+
+      // ============================================================
+      // Bulk CSV Upload
+      // ============================================================
+
+      function showBulkUploadModal() {
+        const modal = document.createElement("div");
+        modal.className = "modal-overlay open";
+        modal.id = "bulkModal";
+        modal.innerHTML = `
+          <div class="modal-box" style="max-width:640px">
+            <div class="flex-between mb-16">
+              <h2>Bulk Upload Products</h2>
+              <button id="closeBulkModal" style="background:none;border:none;font-size:1.5rem;cursor:pointer">×</button>
+            </div>
+
+            <div class="card mb-16" style="background:var(--bg)">
+              <p class="muted mb-8" style="font-size:0.9rem">
+                Upload a CSV file with these columns:
+              </p>
+              <code style="display:block;padding:10px;background:white;border-radius:6px;font-size:0.8rem;overflow-x:auto">
+                name,category,sub,price,stock,description
+              </code>
+              <p class="muted mt-8" style="font-size:0.8rem">
+                <strong>category</strong> must be one of:
+                ${CATEGORIES.map(c => c.slug).join(", ")}
+              </p>
+            </div>
+
+            <div class="form-group">
+              <label>Choose CSV file</label>
+              <input type="file" id="csvFile" accept=".csv" class="form-control">
+            </div>
+
+            <div id="csvPreview" class="mb-16"></div>
+
+            <div class="flex gap-8">
+              <button class="btn btn-primary" id="uploadCsvBtn">Upload Products</button>
+              <button class="btn btn-outline" id="downloadSampleBtn">Download Sample CSV</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+
+        document.getElementById("closeBulkModal").onclick = () => modal.remove();
+        modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+
+        document.getElementById("downloadSampleBtn").onclick = () => {
+          const sample = `name,category,sub,price,stock,description
+Wireless Mouse,electronics,Accessories,8500,50,Ergonomic USB wireless mouse
+Bluetooth Speaker,electronics,Accessories,35000,20,Portable 20W speaker
+Phone Case,electronics,Accessories,2500,100,Durable silicone case`;
+          const blob = new Blob([sample], { type: "text/csv" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "jdstore-sample-products.csv";
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+
+        const csvFile = document.getElementById("csvFile");
+        csvFile.onchange = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const rows = parseCSV(ev.target.result);
+            showPreview(rows);
+          };
+          reader.readAsText(file);
+        };
+
+        document.getElementById("uploadCsvBtn").onclick = async () => {
+          const file = csvFile.files[0];
+          if (!file) return toast("Please choose a file first", "error");
+
+          const btn = document.getElementById("uploadCsvBtn");
+          btn.textContent = "Uploading...";
+          btn.disabled = true;
+
+          try {
+            const text = await file.text();
+            const rows = parseCSV(text);
+            if (rows.length < 2) throw new Error("CSV needs a header row and at least one product");
+
+            const headers = rows[0].map(h => h.trim().toLowerCase());
+            const products = rows.slice(1);
+
+            let successCount = 0;
+            let errorCount = 0;
+            const errors = [];
+
+            for (let i = 0; i < products.length; i++) {
+              const row = products[i];
+              const data = {};
+              headers.forEach((h, idx) => { data[h] = (row[idx] || "").trim(); });
+
+              try {
+                if (!data.name) throw new Error(`Row ${i + 2}: missing name`);
+                if (!data.category) throw new Error(`Row ${i + 2}: missing category`);
+                if (!CATEGORIES.find(c => c.slug === data.category)) {
+                  throw new Error(`Row ${i + 2}: invalid category '${data.category}'`);
+                }
+                if (!data.price || isNaN(data.price)) throw new Error(`Row ${i + 2}: invalid price`);
+
+                await db.collection("products").add({
+                  name: data.name,
+                  category: data.category,
+                  sub: data.sub || "",
+                  price: Number(data.price),
+                  stock: Number(data.stock) || 0,
+                  desc: data.description || data.desc || "",
+                  image: "",
+                  sellerId: user.id,
+                  createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                successCount++;
+              } catch (err) {
+                errorCount++;
+                errors.push(err.message);
+              }
+            }
+
+            if (successCount > 0) {
+              toast(`✅ ${successCount} products uploaded${errorCount > 0 ? `. ${errorCount} errors.` : ""}`, "success", 4000);
+              setTimeout(() => {
+                modal.remove();
+                location.reload();
+              }, 1500);
+            } else {
+              toast(`All failed: ${errors[0]}`, "error", 5000);
+            }
+
+            if (errors.length) console.log("Bulk upload errors:", errors);
+          } catch (err) {
+            toast(err.message, "error");
+          } finally {
+            btn.textContent = "Upload Products";
+            btn.disabled = false;
+          }
+        };
+      }
+
+      function parseCSV(text) {
+        const rows = [];
+        let row = [];
+        let field = "";
+        let inQuotes = false;
+
+        for (let i = 0; i < text.length; i++) {
+          const char = text[i];
+          const next = text[i + 1];
+
+          if (inQuotes) {
+            if (char === '"' && next === '"') { field += '"'; i++; }
+            else if (char === '"') { inQuotes = false; }
+            else { field += char; }
+          } else {
+            if (char === '"') inQuotes = true;
+            else if (char === ",") { row.push(field); field = ""; }
+            else if (char === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+            else if (char === "\r") { /* skip */ }
+            else field += char;
+          }
+        }
+        if (field || row.length) { row.push(field); rows.push(row); }
+
+        return rows.filter(r => r.some(c => c.trim()));
+      }
+
+      function showPreview(rows) {
+        const preview = document.getElementById("csvPreview");
+        if (rows.length < 2) {
+          preview.innerHTML = `<p style="color:var(--danger)">File is empty or invalid</p>`;
+          return;
+        }
+        const headers = rows[0];
+        const data = rows.slice(1, 6);
+
+        preview.innerHTML = `
+          <p class="muted mb-8" style="font-size:0.85rem">Preview (${rows.length - 1} products detected):</p>
+          <div class="table-wrap" style="max-height:200px">
+            <table style="font-size:0.75rem">
+              <thead><tr>${headers.map(h => `<th>${h}</th>`).join("")}</tr></thead>
+              <tbody>
+                ${data.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
       }
 
       render(urlFilter);
