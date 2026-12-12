@@ -30,6 +30,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script src="../../js/firebase.js"></script>
 
   <script src="../../js/config.js"></script>
@@ -41,6 +42,10 @@
   <script src="../../js/main.js"></script>
 
   <script>
+    if (typeof emailjs !== 'undefined') {
+      emailjs.init("GFZCWuAoPGiChiumd");
+    }
+
     document.addEventListener("DOMContentLoaded", async () => {
       if (!requireRole("admin")) return;
       const mount = document.getElementById("dashMain");
@@ -55,7 +60,7 @@
         const resolved = claims.filter(c => c.status === "resolved");
         const rejected = claims.filter(c => c.status === "rejected");
 
-        const rowFor = (c) => `
+        const rowFor = (c, showResolution) => `
           <div class="card mb-16">
             <div class="flex-between mb-8">
               <div>
@@ -68,6 +73,13 @@
               }">${c.status}</span>
             </div>
             <p class="mt-8">${c.details}</p>
+
+            ${showResolution && c.resolutionNote ? `
+              <div class="mt-16" style="padding:10px 14px;background:${c.status === 'resolved' ? '#e3f4ea' : '#fbe4e1'};border-left:4px solid ${c.status === 'resolved' ? 'var(--success)' : 'var(--danger)'};border-radius:6px">
+                <small><strong>${c.status === 'resolved' ? 'Resolution' : 'Reason'}:</strong> ${c.resolutionNote}</small>
+              </div>
+            ` : ""}
+
             <div class="flex-between mt-16">
               <small class="muted">Order: #${c.orderId.slice(-6).toUpperCase()} · ${new Date(c.createdAt?.toMillis() || 0).toLocaleDateString()}</small>
               ${c.status === "open" ? `
@@ -85,43 +97,72 @@
 
           ${open.length ? `
             <h2 class="mb-16" style="color:var(--warning)">⚠️ Open Claims (${open.length})</h2>
-            ${open.map(rowFor).join("")}
+            ${open.map(c => rowFor(c, false)).join("")}
           ` : `<div class="empty"><div class="icon">✅</div><h2>No open claims</h2><p>All good!</p></div>`}
 
           ${resolved.length ? `
             <h2 class="mt-24 mb-16" style="color:var(--success)">✓ Resolved (${resolved.length})</h2>
-            ${resolved.map(rowFor).join("")}
+            ${resolved.map(c => rowFor(c, true)).join("")}
           ` : ""}
 
           ${rejected.length ? `
             <h2 class="mt-24 mb-16" style="color:var(--danger)">✗ Rejected (${rejected.length})</h2>
-            ${rejected.map(rowFor).join("")}
+            ${rejected.map(c => rowFor(c, true)).join("")}
           ` : ""}
         `;
 
         mount.querySelectorAll("[data-resolve]").forEach(btn => {
-          btn.onclick = async () => {
-            await db.collection("claims").doc(btn.dataset.resolve).update({
-              status: "resolved",
-              resolvedAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
-            toast("Claim resolved", "success");
-            render();
-          };
+          btn.onclick = () => handleResolution(btn.dataset.resolve, "resolved");
         });
 
         mount.querySelectorAll("[data-reject]").forEach(btn => {
-          btn.onclick = async () => {
-            if (confirm("Reject this claim?")) {
-              await db.collection("claims").doc(btn.dataset.reject).update({
-                status: "rejected",
-                resolvedAt: firebase.firestore.FieldValue.serverTimestamp()
-              });
-              toast("Claim rejected", "info");
-              render();
-            }
-          };
+          btn.onclick = () => handleResolution(btn.dataset.reject, "rejected");
         });
+      }
+
+      async function handleResolution(claimId, newStatus) {
+        const notePrompt = newStatus === "resolved"
+          ? "What was the resolution? (e.g. 'Refunded ₦620,000 to buyer's bank', 'Replacement shipped')"
+          : "Why is this claim being rejected? (e.g. 'Item was delivered in good condition')";
+        
+        const note = prompt(notePrompt, "");
+        if (!note || !note.trim()) {
+          return toast("A resolution note is required", "error");
+        }
+
+        try {
+          // 1. Update claim in Firestore
+          await db.collection("claims").doc(claimId).update({
+            status: newStatus,
+            resolutionNote: note.trim(),
+            resolvedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+
+          // 2. Get claim details for email
+          const claimDoc = await db.collection("claims").doc(claimId).get();
+          const claim = claimDoc.data();
+
+          // 3. Send email to buyer
+          if (typeof emailjs !== 'undefined' && claim.userEmail) {
+            const emailParams = {
+              buyer_name: claim.userName,
+              buyer_email: claim.userEmail,
+              order_id: claim.orderId.slice(-6).toUpperCase(),
+              claim_reason: claim.reason,
+              resolution_note: note.trim(),
+            };
+
+            emailjs.send("service_xmv3r2h", "template_0nm8nrc", emailParams)
+              .then(() => console.log("✅ Resolution email sent to", claim.userEmail))
+              .catch((err) => console.error("❌ Email failed:", err));
+          }
+
+          toast(`Claim ${newStatus}`, "success");
+          render();
+
+        } catch (err) {
+          toast("Error: " + err.message, "error");
+        }
       }
 
       render();
