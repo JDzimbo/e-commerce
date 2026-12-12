@@ -1,5 +1,5 @@
 // ============================================================
-// JDstore — Shared UI helpers + navbar/footer + WhatsApp + Autocomplete
+// JDstore — Shared UI helpers + navbar/footer + WhatsApp + Autocomplete + PWA
 // Load AFTER config.js, auth.js, cart.js, products.js
 // ============================================================
 
@@ -210,10 +210,29 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+// ============================================================
+// PWA Service Worker Registration
+// ============================================================
+
+function registerServiceWorker() {
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/e-commerce/service-worker.js")
+        .then(reg => console.log("✅ Service worker registered"))
+        .catch(err => console.warn("Service worker failed:", err));
+    });
+  }
+}
+
+// ============================================================
+// Init
+// ============================================================
+
 document.addEventListener("DOMContentLoaded", () => {
   const navMount  = $("[data-navbar]");
   const footMount = $("[data-footer]");
   if (navMount)  navMount.outerHTML  = buildNavbar();
   if (footMount) footMount.outerHTML = buildFooter();
   injectWhatsAppButton();
+  registerServiceWorker();
 });
