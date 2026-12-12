@@ -1,5 +1,5 @@
 // ============================================================
-// JDstore — Orders + Email Notifications + GA4 Purchase Event
+// JDstore — Orders + Emails + GA4 + Delivery Zones
 // ============================================================
 
 if (typeof emailjs !== 'undefined') {
@@ -22,7 +22,10 @@ async function placeOrder(shipping) {
   });
 
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  const delivery = subtotal >= CONFIG.FREE_DELIVERY_OVER ? 0 : CONFIG.DELIVERY_FEE;
+  
+  // City-based delivery fee
+  const cityFee = getDeliveryFee(shipping.city);
+  const delivery = subtotal >= CONFIG.FREE_DELIVERY_OVER ? 0 : cityFee;
   const total = subtotal + delivery;
 
   const sellerIds = [...new Set(items.map(i => i.sellerId))];
@@ -31,6 +34,7 @@ async function placeOrder(shipping) {
     userId: user.id,
     items, subtotal, delivery, total,
     sellerIds,
+    deliveryCity: shipping.city,
     status: "pending",
     paymentMethod: "Pay on Delivery",
     shipping,
@@ -45,7 +49,7 @@ async function placeOrder(shipping) {
   // 2. Clear cart
   clearCart();
 
-  // 3. Send BUYER confirmation email
+  // 3. Buyer email
   if (typeof emailjs !== 'undefined') {
     const buyerParams = {
       to_name: user.name || "Customer",
@@ -60,7 +64,7 @@ async function placeOrder(shipping) {
       .catch((err) => console.error("❌ Buyer email failed:", err));
   }
 
-  // 4. Send SELLER notification emails
+  // 4. Seller emails
   if (typeof emailjs !== 'undefined' && sellerIds.length) {
     for (const sellerId of sellerIds) {
       try {
@@ -100,7 +104,7 @@ async function placeOrder(shipping) {
     }
   }
 
-  // 5. Send purchase event to Google Analytics (GA4)
+  // 5. GA4 purchase event
   if (typeof gtag !== 'undefined') {
     gtag('event', 'purchase', {
       transaction_id: shortId,
