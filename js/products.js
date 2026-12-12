@@ -43,6 +43,10 @@ async function filterProducts({ q = "", cat = "all", sort = "default" } = {}) {
 }
 
 function productCardHTML(p) {
+  const ratingHTML = p.ratingCount > 0
+    ? `<div style="margin:4px 0;font-size:0.85rem">${starHTML(p.ratingAvg, "0.8rem")} <small class="muted">(${p.ratingCount})</small></div>`
+    : "";
+  
   return `
     <article class="product-card">
       <a href="${pathToRoot ? pathToRoot() : ''}pages/product.html?id=${p.id}" class="thumb">
@@ -51,6 +55,7 @@ function productCardHTML(p) {
       <div class="body">
         <span class="cat-tag">${getCategoryName(p.category)}</span>
         <h3><a href="${pathToRoot ? pathToRoot() : ''}pages/product.html?id=${p.id}">${p.name}</a></h3>
+        ${ratingHTML}
         <div class="price">${formatPrice(p.price)}</div>
       </div>
     </article>`;

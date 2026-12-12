@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
   <script src="https://js.sentry-cdn.com/41341fb45574038f30826d1d639c1395.min.js" crossorigin="anonymous"></script>
-  <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-M8ZP1Y65YG"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -20,9 +19,8 @@
 
   <main class="container page">
     <a href="products.html" class="muted" style="display:inline-block;margin-bottom:16px;">← Back to shop</a>
-    <div id="productDetails">
-      <p>Loading...</p>
-    </div>
+    <div id="productDetails"><p>Loading...</p></div>
+    <div id="reviewsSection" class="mt-24"></div>
   </main>
 
   <div data-footer></div>
@@ -36,6 +34,7 @@
   <script src="../js/auth.js"></script>
   <script src="../js/cart.js"></script>
   <script src="../js/products.js"></script>
+  <script src="../js/reviews.js"></script>
   <script src="../js/checkout.js"></script>
   <script src="../js/account.js"></script>
   <script src="../js/main.js"></script>
@@ -43,63 +42,45 @@
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       const mount = document.getElementById("productDetails");
+      const reviewsMount = document.getElementById("reviewsSection");
       const id = new URLSearchParams(location.search).get("id");
 
       if (!id) {
-        mount.innerHTML = `
-          <div class="empty">
-            <div class="icon">❓</div>
-            <h2>Product not found</h2>
-            <p>No product ID was provided.</p>
-            <a class="btn btn-primary" href="products.html">Browse all products</a>
-          </div>`;
+        mount.innerHTML = `<div class="empty"><div class="icon">❓</div><h2>Product not found</h2><a class="btn btn-primary" href="products.html">Browse products</a></div>`;
         return;
       }
 
-      // Fetch product from Firestore
       let p;
       try {
         const doc = await db.collection("products").doc(id).get();
         p = doc.exists ? { id: doc.id, ...doc.data() } : null;
-      } catch (err) {
-        console.error("Failed to load product:", err);
-        p = null;
-      }
+      } catch (err) { console.error(err); }
 
       if (!p) {
-        mount.innerHTML = `
-          <div class="empty">
-            <div class="icon">📦</div>
-            <h2>Product not found</h2>
-            <p>This product may have been removed or is no longer available.</p>
-            <a class="btn btn-primary" href="products.html">Browse all products</a>
-          </div>`;
+        mount.innerHTML = `<div class="empty"><div class="icon">📦</div><h2>Product not found</h2><a class="btn btn-primary" href="products.html">Browse products</a></div>`;
         return;
       }
 
-      // Fetch seller info
+      // Fetch seller
       let seller = null;
       try {
         if (p.sellerId) {
-          const sellerDoc = await db.collection("users").doc(p.sellerId).get();
-          seller = sellerDoc.exists ? sellerDoc.data() : null;
+          const sDoc = await db.collection("users").doc(p.sellerId).get();
+          seller = sDoc.exists ? sDoc.data() : null;
         }
-      } catch (err) {
-        console.warn("Could not load seller:", err);
-      }
+      } catch (err) {}
 
       const me = getUser();
       const isOwner = me && me.id === p.sellerId;
       const saved = isInWishlist(p.id);
-
-      const sellerName = seller
-        ? (seller.businessName || seller.name || "Unknown Seller")
-        : "Unknown Seller";
+      const sellerName = seller ? (seller.businessName || seller.name) : "Unknown";
+      const ratingAvg = p.ratingAvg || 0;
+      const ratingCount = p.ratingCount || 0;
 
       const actionButtons = isOwner
         ? `<a class="btn btn-primary" href="seller/add-product.html?edit=${p.id}">✏️ Edit Product</a>
            <button class="btn btn-danger" id="delBtn">🗑 Delete</button>
-           <a class="btn btn-outline" href="seller/products.html">← Back to My Products</a>`
+           <a class="btn btn-outline" href="seller/products.html">← Back</a>`
         : `<input id="qty" type="number" min="1" max="${p.stock || 1}" value="1" class="form-control" style="width:90px">
            <button class="btn btn-primary" id="addBtn">Add to Cart</button>
            <button class="btn btn-outline" id="wishBtn">${saved ? "♥ Saved" : "♡ Wishlist"}</button>`;
@@ -112,56 +93,141 @@
               : `<div style="font-size:6rem;opacity:0.3">📦</div>`}
           </div>
           <div>
-            ${isOwner ? `<div class="card mb-16" style="background:#fdf3dd;border-color:#f5d78e;padding:10px 14px">
-              <small><strong>👁 Preview mode</strong> — this is how buyers see your product.</small>
-            </div>` : ""}
+            ${isOwner ? `<div class="card mb-16" style="background:#fdf3dd;border-color:#f5d78e;padding:10px 14px"><small><strong>👁 Preview mode</strong> — this is how buyers see your product.</small></div>` : ""}
 
             <span class="cat-tag">${getCategoryName(p.category) || "Uncategorized"}${p.sub ? " · " + p.sub : ""}</span>
-            <h1 style="margin:12px 0">${p.name || "Untitled Product"}</h1>
+            <h1 style="margin:12px 0">${p.name || "Untitled"}</h1>
+            ${ratingCount > 0 
+              ? `<div style="margin-bottom:8px">${starHTML(ratingAvg, "1.1rem")} <small class="muted">${ratingAvg} (${ratingCount} review${ratingCount > 1 ? "s" : ""})</small></div>`
+              : `<div style="margin-bottom:8px"><small class="muted">No reviews yet</small></div>`}
             <div class="price-lg">${formatPrice(p.price || 0)}</div>
             <p style="margin:16px 0">${p.desc || "No description provided."}</p>
-            <p>
-              <small>
-                Sold by 
-                ${p.sellerId 
-                  ? `<a href="seller-profile.html?id=${p.sellerId}" style="color:var(--primary);font-weight:600;text-decoration:none">${sellerName}</a>`
-                  : `<strong>${sellerName}</strong>`}
-                · In stock: ${p.stock ?? 0}
-              </small>
-            </p>
+            <p><small>Sold by 
+              ${p.sellerId 
+                ? `<a href="seller-profile.html?id=${p.sellerId}" style="color:var(--primary);font-weight:600;text-decoration:none">${sellerName}</a>`
+                : `<strong>${sellerName}</strong>`}
+              · In stock: ${p.stock ?? 0}</small></p>
             <div class="flex gap-8 mt-24" style="flex-wrap:wrap">${actionButtons}</div>
           </div>
         </div>`;
 
-      // Wire up buttons
+      // Wire buttons
       if (isOwner) {
         document.getElementById("delBtn").onclick = async () => {
-          if (confirm("Delete this product? This cannot be undone.")) {
-            try {
-              await db.collection("products").doc(p.id).delete();
-              toast("Product deleted", "info");
-              setTimeout(() => location.href = "seller/products.html", 500);
-            } catch (err) {
-              toast("Error: " + err.message, "error");
-            }
+          if (confirm("Delete this product?")) {
+            await db.collection("products").doc(p.id).delete();
+            toast("Product deleted", "info");
+            setTimeout(() => location.href = "seller/products.html", 500);
           }
         };
       } else {
-        const addBtn = document.getElementById("addBtn");
-        if (addBtn) {
-          addBtn.onclick = () => {
-            const qty = Math.max(1, Number(document.getElementById("qty").value) || 1);
-            addToCart(p.id, qty);
-          };
-        }
+        document.getElementById("addBtn").onclick = () => {
+          const qty = Math.max(1, Number(document.getElementById("qty").value) || 1);
+          addToCart(p.id, qty);
+        };
+        document.getElementById("wishBtn").onclick = () => {
+          const nowSaved = toggleWishlist(p.id);
+          document.getElementById("wishBtn").textContent = nowSaved ? "♥ Saved" : "♡ Wishlist";
+        };
+      }
 
-        const wishBtn = document.getElementById("wishBtn");
-        if (wishBtn) {
-          wishBtn.onclick = () => {
-            const nowSaved = toggleWishlist(p.id);
-            wishBtn.textContent = nowSaved ? "♥ Saved" : "♡ Wishlist";
-          };
-        }
+      // ─── REVIEWS SECTION ───
+      const reviews = await getProductReviews(p.id);
+      const canReview = me && !isOwner && await hasUserPurchased(me.id, p.id);
+      const alreadyReviewed = me && await hasUserReviewed(me.id, p.id);
+
+      reviewsMount.innerHTML = `
+        <div class="card">
+          <div class="flex-between mb-16">
+            <h2>Reviews (${reviews.length})</h2>
+            ${ratingCount > 0 ? `<div>${starHTML(ratingAvg, "1.2rem")} <strong>${ratingAvg}</strong>/5</div>` : ""}
+          </div>
+
+          ${!me && reviews.length === 0 ? `<p class="muted">Log in and purchase this product to leave the first review.</p>` : ""}
+
+          ${me && !isOwner && canReview && !alreadyReviewed ? `
+            <form id="reviewForm" class="card mb-24" style="background:var(--bg)">
+              <h3 class="mb-16">Write a Review</h3>
+              <div class="form-group">
+                <label>Rating *</label>
+                <div id="starPicker" style="font-size:2rem;color:#ddd;cursor:pointer">
+                  ${[1,2,3,4,5].map(i => `<span data-star="${i}" style="padding:0 4px">★</span>`).join("")}
+                </div>
+                <input type="hidden" name="rating" id="ratingInput" required>
+              </div>
+              <div class="form-group">
+                <label>Title (optional)</label>
+                <input name="title" class="form-control" placeholder="e.g. Great product!">
+              </div>
+              <div class="form-group">
+                <label>Comment *</label>
+                <textarea name="comment" class="form-control" required placeholder="Share your experience..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Submit Review</button>
+            </form>
+          ` : ""}
+
+          ${me && canReview && alreadyReviewed ? `<p class="muted mb-16">✓ You've already reviewed this product.</p>` : ""}
+          ${me && !canReview && !isOwner ? `<p class="muted mb-16">You can review this product after your order is delivered.</p>` : ""}
+
+          ${reviews.length === 0 ? `
+            <p class="muted">No reviews yet.</p>
+          ` : `
+            <div id="reviewsList">
+              ${reviews.map(r => `
+                <div class="card mb-16" style="background:var(--bg)">
+                  <div class="flex-between mb-8">
+                    <div>
+                      <strong>${r.userName}</strong>
+                      ${r.title ? `<span class="muted"> — ${r.title}</span>` : ""}
+                    </div>
+                    <div>${starHTML(r.rating, "0.9rem")}</div>
+                  </div>
+                  <p style="margin:8px 0">${r.comment}</p>
+                  <small class="muted">${new Date(r.createdAt?.toMillis() || 0).toLocaleDateString()}</small>
+                </div>
+              `).join("")}
+            </div>
+          `}
+        </div>`;
+
+      // Star picker
+      const starPicker = document.getElementById("starPicker");
+      if (starPicker) {
+        starPicker.querySelectorAll("span").forEach(star => {
+          star.addEventListener("click", () => {
+            const val = Number(star.dataset.star);
+            document.getElementById("ratingInput").value = val;
+            starPicker.querySelectorAll("span").forEach((s, i) => {
+              s.style.color = i < val ? "#f5b400" : "#ddd";
+            });
+          });
+        });
+      }
+
+      // Review form submit
+      const reviewForm = document.getElementById("reviewForm");
+      if (reviewForm) {
+        reviewForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const rating = Number(document.getElementById("ratingInput").value);
+          if (!rating) return toast("Please select a star rating", "error");
+
+          try {
+            await submitReview({
+              productId: p.id,
+              userId: me.id,
+              userName: me.name,
+              rating,
+              title: e.target.title.value.trim(),
+              comment: e.target.comment.value.trim()
+            });
+            toast("Review submitted! Thank you.", "success");
+            setTimeout(() => location.reload(), 800);
+          } catch (err) {
+            toast(err.message, "error");
+          }
+        };
       }
     });
   </script>
