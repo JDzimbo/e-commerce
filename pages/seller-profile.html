@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seller Profile — JDstore</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div data-navbar></div>
+
+  <main class="container page">
+    <a href="products.html" class="muted" style="display:inline-block;margin-bottom:16px;">← Back to shop</a>
+    <div id="profileWrap">
+      <p>Loading seller...</p>
+    </div>
+  </main>
+
+  <div data-footer></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+  <script src="../js/firebase.js"></script>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/cart.js"></script>
+  <script src="../js/products.js"></script>
+  <script src="../js/checkout.js"></script>
+  <script src="../js/account.js"></script>
+  <script src="../js/main.js"></script>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const wrap = document.getElementById("profileWrap");
+      const sellerId = new URLSearchParams(location.search).get("id");
+
+      if (!sellerId) {
+        wrap.innerHTML = `
+          <div class="empty">
+            <div class="icon">❓</div>
+            <h2>Seller not found</h2>
+            <p>No seller ID was provided.</p>
+            <a class="btn btn-primary" href="products.html">Browse products</a>
+          </div>`;
+        return;
+      }
+
+      // Fetch seller
+      let seller = null;
+      try {
+        const doc = await db.collection("users").doc(sellerId).get();
+        if (doc.exists && doc.data().role === "seller") {
+          seller = { id: doc.id, ...doc.data() };
+        }
+      } catch (err) {
+        console.error("Failed to load seller:", err);
+      }
+
+      if (!seller) {
+        wrap.innerHTML = `
+          <div class="empty">
+            <div class="icon">❓</div>
+            <h2>Seller not found</h2>
+            <p>This seller doesn't exist or has been removed.</p>
+            <a class="btn btn-primary" href="products.html">Browse products</a>
+          </div>`;
+        return;
+      }
+
+      // Fetch seller's products
+      const productsSnap = await db.collection("products")
+        .where("sellerId", "==", sellerId)
+        .get();
+      const products = productsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      // Fetch seller's delivered orders for stats
+      const ordersSnap = await db.collection("orders").get();
+      const allOrders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const sellerOrders = allOrders
+        .map(o => ({ ...o, items: (o.items || []).filter(i => i.sellerId === sellerId) }))
+        .filter(o => o.items.length > 0);
+      const deliveredOrders = sellerOrders.filter(o => o.status === "delivered");
+
+      const businessName = seller.businessName || seller.name || "Seller";
+      const businessAddress = seller.businessAddress || seller.address || "";
+      const memberSince = seller.createdAt?.toDate?.().toLocaleDateString() || "—";
+      const isVerified = seller.status === "active";
+
+      wrap.innerHTML = `
+        <!-- Profile header -->
+        <div class="card mb-24" style="padding:32px">
+          <div class="flex-between" style="flex-wrap:wrap;gap:16px;align-items:start">
+            <div style="display:flex;gap:20px;align-items:center;flex:1;min-width:280px">
+              <div style="width:80px;height:80px;border-radius:50%;background:var(--primary-light);display:flex;align-items:center;justify-content:center;font-size:2.5rem;flex-shrink:0">
+                🏪
+              </div>
+              <div style="flex:1">
+                <h1 style="margin:0 0 4px">${businessName}</h1>
+                ${isVerified ? `<span class="badge badge-success">✓ Verified Seller</span>` : ""}
+                <p class="muted" style="margin:8px 0 0;font-size:0.9rem">
+                  📍 ${businessAddress || "Location not provided"}
+                </p>
+              </div>
+            </div>
+            <div style="text-align:right">
+              <div class="price-lg" style="font-size:1.8rem">${products.length}</div>
+              <small class="muted">Products</small>
+            </div>
+          </div>
+
+          <div class="divider" style="margin:24px 0"></div>
+
+          <div class="grid grid-3" style="gap:16px">
+            <div>
+              <div class="label muted" style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px">Member Since</div>
+              <div style="font-weight:600;font-size:1.1rem;margin-top:4px">${memberSince}</div>
+            </div>
+            <div>
+              <div class="label muted" style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px">Total Products</div>
+              <div style="font-weight:600;font-size:1.1rem;margin-top:4px">${products.length} live</div>
+            </div>
+            <div>
+              <div class="label muted" style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px">Orders Fulfilled</div>
+              <div style="font-weight:600;font-size:1.1rem;margin-top:4px">${deliveredOrders.length} delivered</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Products section -->
+        <div class="section-head">
+          <h2>Products from ${businessName}</h2>
+        </div>
+
+        ${products.length ? `
+          <div class="grid grid-4" id="productsGrid">
+            ${products.map(p => `
+              <article class="product-card">
+                <a href="product.html?id=${p.id}" class="thumb">
+                  ${p.image 
+                    ? `<img src="${p.image}" alt="${p.name}" loading="lazy">`
+                    : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:3rem;opacity:0.3">📦</div>`}
+                </a>
+                <div class="body">
+                  <span class="cat-tag">${getCategoryName(p.category)}</span>
+                  <h3><a href="product.html?id=${p.id}">${p.name}</a></h3>
+                  <div class="price">${formatPrice(p.price)}</div>
+                  ${!p.stock || p.stock === 0 ? `<span class="badge badge-danger" style="margin-top:6px">Out of stock</span>` : ""}
+                </div>
+              </article>`).join("")}
+          </div>
+        ` : `
+          <div class="empty">
+            <div class="icon">📦</div>
+            <h2>No products listed yet</h2>
+            <p>This seller hasn't added any products.</p>
+            <a class="btn btn-primary" href="products.html">Browse other sellers</a>
+          </div>
+        `}
+
+        <!-- Contact seller -->
+        <div class="card mt-24" style="text-align:center;padding:24px">
+          <h3 class="mb-8">Need help with an order?</h3>
+          <p class="muted mb-16" style="font-size:0.9rem">
+            Contact us and we'll help you get in touch with ${businessName}.
+          </p>
+          <a href="contact.html" class="btn btn-outline">Contact JDstore</a>
+        </div>
+      `;
+    });
+  </script>
+</body>
+</html>

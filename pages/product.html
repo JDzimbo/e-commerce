@@ -120,7 +120,15 @@
             <h1 style="margin:12px 0">${p.name || "Untitled Product"}</h1>
             <div class="price-lg">${formatPrice(p.price || 0)}</div>
             <p style="margin:16px 0">${p.desc || "No description provided."}</p>
-            <p><small>Sold by <strong>${sellerName}</strong> · In stock: ${p.stock ?? 0}</small></p>
+            <p>
+              <small>
+                Sold by 
+                ${p.sellerId 
+                  ? `<a href="seller-profile.html?id=${p.sellerId}" style="color:var(--primary);font-weight:600;text-decoration:none">${sellerName}</a>`
+                  : `<strong>${sellerName}</strong>`}
+                · In stock: ${p.stock ?? 0}
+              </small>
+            </p>
             <div class="flex gap-8 mt-24" style="flex-wrap:wrap">${actionButtons}</div>
           </div>
         </div>`;
