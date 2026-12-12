@@ -32,6 +32,7 @@
   <script src="../js/auth.js"></script>
   <script src="../js/cart.js"></script>
   <script src="../js/products.js"></script>
+  <script src="../js/coupons.js"></script>
   <script src="../js/checkout.js"></script>
   <script src="../js/account.js"></script>
   <script src="../js/main.js"></script>
@@ -58,6 +59,8 @@
       }, 0);
 
       let delivery = subtotal >= CONFIG.FREE_DELIVERY_OVER ? 0 : CONFIG.DELIVERY_FEE;
+      let appliedCoupon = null;
+      let discount = 0;
       let total = subtotal + delivery;
 
       const lines = cart.map(c => {
@@ -114,6 +117,23 @@
               <span>Delivery</span>
               <span id="deliveryDisplay">${delivery === 0 ? "Free" : formatPrice(delivery)}</span>
             </div>
+
+            <div class="divider"></div>
+            <div class="form-group" style="margin-bottom:8px">
+              <label style="font-size:0.85rem">Coupon Code</label>
+              <div class="flex gap-8">
+                <input id="couponInput" class="form-control" placeholder="e.g. LAUNCH10" style="flex:1">
+                <button type="button" class="btn btn-outline btn-sm" id="applyCouponBtn">Apply</button>
+              </div>
+              <div id="couponMessage" style="font-size:0.8rem;margin-top:6px"></div>
+            </div>
+
+            <div id="discountRow" class="flex-between mb-8" style="display:none">
+              <span style="color:var(--success)">Discount</span>
+              <strong style="color:var(--success)" id="discountDisplay">-₦0</strong>
+            </div>
+
+            <div class="divider"></div>
             <div class="flex-between mt-16">
               <strong>Total</strong>
               <strong class="price-lg" id="totalDisplay">${formatPrice(total)}</strong>
@@ -124,16 +144,61 @@
           </div>
         </div>`;
 
-      // Live update delivery fee when city changes
+      // Live delivery fee update when city changes
       const citySelect = document.getElementById("citySelect");
       citySelect.addEventListener("change", () => {
         const city = citySelect.value;
         delivery = subtotal >= CONFIG.FREE_DELIVERY_OVER ? 0 : getDeliveryFee(city);
-        total = subtotal + delivery;
-        
-        document.getElementById("deliveryDisplay").textContent = 
+        const newTotal = subtotal + delivery - discount;
+        total = newTotal;
+
+        document.getElementById("deliveryDisplay").textContent =
           delivery === 0 ? "Free" : formatPrice(delivery);
-        document.getElementById("totalDisplay").textContent = formatPrice(total);
+        document.getElementById("totalDisplay").textContent = formatPrice(newTotal);
+      });
+
+      // Apply coupon
+      document.getElementById("applyCouponBtn").addEventListener("click", async () => {
+        const code = document.getElementById("couponInput").value.trim();
+        const msgEl = document.getElementById("couponMessage");
+        const btn = document.getElementById("applyCouponBtn");
+
+        if (!code) {
+          msgEl.textContent = "Enter a code first";
+          msgEl.style.color = "var(--danger)";
+          return;
+        }
+
+        btn.textContent = "...";
+        btn.disabled = true;
+
+        try {
+          const result = await validateCoupon(code, subtotal);
+          appliedCoupon = result;
+          discount = result.discount;
+
+          msgEl.textContent = `✓ ${result.discount > 0 ? "₦" + result.discount.toLocaleString() + " off" : "Applied"}${result.description ? " — " + result.description : ""}`;
+          msgEl.style.color = "var(--success)";
+
+          document.getElementById("discountRow").style.display = "flex";
+          document.getElementById("discountDisplay").textContent = "-" + formatPrice(result.discount);
+
+          const newTotal = subtotal + delivery - discount;
+          document.getElementById("totalDisplay").textContent = formatPrice(newTotal);
+
+          btn.textContent = "Applied";
+          btn.disabled = true;
+          document.getElementById("couponInput").disabled = true;
+        } catch (err) {
+          appliedCoupon = null;
+          discount = 0;
+          msgEl.textContent = err.message;
+          msgEl.style.color = "var(--danger)";
+          document.getElementById("discountRow").style.display = "none";
+          document.getElementById("totalDisplay").textContent = formatPrice(subtotal + delivery);
+          btn.textContent = "Apply";
+          btn.disabled = false;
+        }
       });
 
       // Submit handler
@@ -142,7 +207,7 @@
         const btn = document.getElementById("submitBtn");
         btn.textContent = "Processing...";
         btn.disabled = true;
-        
+
         const f = e.target;
         try {
           const order = await placeOrder({
@@ -150,7 +215,7 @@
             phone: f.phone.value.trim(),
             city: f.city.value,
             address: f.address.value.trim(),
-          });
+          }, appliedCoupon);
           toast("Order placed!", "success");
           setTimeout(() => location.href = `order-confirmation.html?id=${order.id}`, 600);
         } catch (err) {

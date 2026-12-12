@@ -1,12 +1,12 @@
 // ============================================================
-// JDstore — Orders + Emails + GA4 + Delivery Zones
+// JDstore — Orders + Emails + GA4 + Delivery Zones + Coupons
 // ============================================================
 
 if (typeof emailjs !== 'undefined') {
   emailjs.init("GFZCWuAoPGiChiumd");
 }
 
-async function placeOrder(shipping) {
+async function placeOrder(shipping, coupon = null) {
   const user = getUser();
   if (!user) throw new Error("Please sign in");
 
@@ -22,19 +22,20 @@ async function placeOrder(shipping) {
   });
 
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  
-  // City-based delivery fee
   const cityFee = getDeliveryFee(shipping.city);
   const delivery = subtotal >= CONFIG.FREE_DELIVERY_OVER ? 0 : cityFee;
-  const total = subtotal + delivery;
+  const discount = coupon ? coupon.discount : 0;
+  const total = subtotal + delivery - discount;
 
   const sellerIds = [...new Set(items.map(i => i.sellerId))];
 
   const orderData = {
     userId: user.id,
-    items, subtotal, delivery, total,
+    items, subtotal, delivery, discount, total,
     sellerIds,
     deliveryCity: shipping.city,
+    couponCode: coupon ? coupon.code : null,
+    couponId: coupon ? coupon.couponId : null,
     status: "pending",
     paymentMethod: "Pay on Delivery",
     shipping,
@@ -46,10 +47,15 @@ async function placeOrder(shipping) {
   const orderId = docRef.id;
   const shortId = orderId.slice(-6).toUpperCase();
 
-  // 2. Clear cart
+  // 2. Record coupon usage
+  if (coupon && coupon.couponId) {
+    await recordCouponUsage(coupon.couponId);
+  }
+
+  // 3. Clear cart
   clearCart();
 
-  // 3. Buyer email
+  // 4. Buyer email
   if (typeof emailjs !== 'undefined') {
     const buyerParams = {
       to_name: user.name || "Customer",
@@ -64,7 +70,7 @@ async function placeOrder(shipping) {
       .catch((err) => console.error("❌ Buyer email failed:", err));
   }
 
-  // 4. Seller emails
+  // 5. Seller emails
   if (typeof emailjs !== 'undefined' && sellerIds.length) {
     for (const sellerId of sellerIds) {
       try {
@@ -104,7 +110,7 @@ async function placeOrder(shipping) {
     }
   }
 
-  // 5. GA4 purchase event
+  // 6. GA4 purchase event
   if (typeof gtag !== 'undefined') {
     gtag('event', 'purchase', {
       transaction_id: shortId,
@@ -112,6 +118,7 @@ async function placeOrder(shipping) {
       currency: 'NGN',
       tax: 0,
       shipping: delivery,
+      coupon: coupon ? coupon.code : undefined,
       items: items.map(i => ({
         item_id: i.productId,
         item_name: i.name,

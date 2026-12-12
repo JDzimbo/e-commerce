@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="https://js.sentry-cdn.com/41341fb45574038f30826d1d639c1395.min.js" crossorigin="anonymous"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-M8ZP1Y65YG"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-M8ZP1Y65YG');
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coupons — JDstore Admin</title>
+  <link rel="stylesheet" href="../../css/style.css">
+</head>
+<body>
+  <div data-navbar></div>
+
+  <main class="container">
+    <div class="dash">
+      <aside class="sidebar">
+        <h3>Admin Panel</h3>
+        <a href="dashboard.html">📊 Dashboard</a>
+        <a href="sellers.html">🏪 Sellers</a>
+        <a href="products.html">📦 Products</a>
+        <a href="orders.html">🧾 Orders</a>
+        <a href="customers.html">👥 Customers</a>
+        <a href="claims.html">⚠️ Claims</a>
+        <a href="coupons.html" class="active">🎟️ Coupons</a>
+      </aside>
+
+      <section class="dash-main" id="dashMain"><p>Loading coupons...</p></section>
+    </div>
+  </main>
+
+  <div data-footer></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+  <script src="../../js/firebase.js"></script>
+
+  <script src="../../js/config.js"></script>
+  <script src="../../js/auth.js"></script>
+  <script src="../../js/cart.js"></script>
+  <script src="../../js/products.js"></script>
+  <script src="../../js/coupons.js"></script>
+  <script src="../../js/checkout.js"></script>
+  <script src="../../js/account.js"></script>
+  <script src="../../js/main.js"></script>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      if (!requireRole("admin")) return;
+      const mount = document.getElementById("dashMain");
+
+      async function render() {
+        const coupons = await getAllCoupons();
+
+        mount.innerHTML = `
+          <div class="flex-between mb-24">
+            <h1>Coupons (${coupons.length})</h1>
+            <button class="btn btn-primary" id="newCouponBtn">+ Create Coupon</button>
+          </div>
+
+          ${coupons.length === 0 ? `
+            <div class="empty">
+              <div class="icon">🎟️</div>
+              <h2>No coupons yet</h2>
+              <p>Create your first discount code.</p>
+            </div>
+          ` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Code</th><th>Type</th><th>Value</th><th>Min Order</th><th>Used</th><th>Status</th><th>Expires</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                  ${coupons.map(c => {
+                    const isExpired = c.expiresAt && new Date(c.expiresAt.toDate ? c.expiresAt.toDate() : c.expiresAt) < new Date();
+                    const isUsed = c.usageLimit && c.usageCount >= c.usageLimit;
+                    const status = !c.active ? "Inactive" : isExpired ? "Expired" : isUsed ? "Used up" : "Active";
+                    const badge = !c.active ? "neutral" : isExpired ? "warning" : isUsed ? "danger" : "success";
+                    return `
+                      <tr>
+                        <td><strong style="font-family:monospace">${c.code}</strong></td>
+                        <td>${c.type === "percentage" ? "%" : "Fixed"}</td>
+                        <td>${c.type === "percentage" ? c.value + "%" : "₦" + c.value.toLocaleString()}</td>
+                        <td>${c.minOrder ? "₦" + c.minOrder.toLocaleString() : "—"}</td>
+                        <td>${c.usageCount || 0}${c.usageLimit ? " / " + c.usageLimit : ""}</td>
+                        <td><span class="badge badge-${badge}">${status}</span></td>
+                        <td>${c.expiresAt ? new Date(c.expiresAt.toDate ? c.expiresAt.toDate() : c.expiresAt).toLocaleDateString() : "Never"}</td>
+                        <td>
+                          <button class="btn btn-outline btn-sm" data-toggle="${c.id}">${c.active ? "Deactivate" : "Activate"}</button>
+                          <button class="btn btn-danger btn-sm" data-delete="${c.id}">Delete</button>
+                        </td>
+                      </tr>`;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          `}
+        `;
+
+        document.getElementById("newCouponBtn").onclick = showCreateForm;
+
+        mount.querySelectorAll("[data-toggle]").forEach(btn => {
+          btn.onclick = async () => {
+            const cid = btn.dataset.toggle;
+            const doc = await db.collection("coupons").doc(cid).get();
+            if (!doc.exists) return;
+            await db.collection("coupons").doc(cid).update({ active: !doc.data().active });
+            toast("Coupon updated", "success");
+            render();
+          };
+        });
+
+        mount.querySelectorAll("[data-delete]").forEach(btn => {
+          btn.onclick = async () => {
+            if (confirm("Delete this coupon permanently?")) {
+              await db.collection("coupons").doc(btn.dataset.delete).delete();
+              toast("Coupon deleted", "info");
+              render();
+            }
+          };
+        });
+      }
+
+      function showCreateForm() {
+        mount.innerHTML = `
+          <h1>Create Coupon</h1>
+          <form class="card mt-24" id="couponForm" style="max-width:560px">
+            <div class="form-group">
+              <label>Coupon Code *</label>
+              <input name="code" class="form-control" required placeholder="e.g. LAUNCH10" style="text-transform:uppercase">
+              <small class="muted">Buyers enter this at checkout</small>
+            </div>
+            <div class="form-group">
+              <label>Description (optional)</label>
+              <input name="description" class="form-control" placeholder="e.g. 10% off for launch">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Type *</label>
+                <select name="type" class="form-control" required>
+                  <option value="percentage">Percentage (% off)</option>
+                  <option value="fixed">Fixed (₦ off)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Value *</label>
+                <input type="number" name="value" class="form-control" required min="1">
+                <small class="muted" id="valueHint">e.g. 10 = 10% off</small>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Minimum Order (₦)</label>
+                <input type="number" name="minOrder" class="form-control" min="0" placeholder="Optional">
+              </div>
+              <div class="form-group">
+                <label>Usage Limit</label>
+                <input type="number" name="usageLimit" class="form-control" min="1" placeholder="Optional — unlimited">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Expiry Date</label>
+              <input type="date" name="expiresAt" class="form-control">
+              <small class="muted">Optional — leave blank for never expires</small>
+            </div>
+            <div class="flex gap-8 mt-16">
+              <button type="submit" class="btn btn-primary">Create Coupon</button>
+              <button type="button" class="btn btn-outline" id="cancelBtn">Cancel</button>
+            </div>
+          </form>
+        `;
+
+        document.getElementById("cancelBtn").onclick = render;
+
+        const form = document.getElementById("couponForm");
+        const typeSelect = form.querySelector('select[name="type"]');
+        const valueHint = document.getElementById("valueHint");
+        typeSelect.addEventListener("change", () => {
+          valueHint.textContent = typeSelect.value === "percentage" 
+            ? "e.g. 10 = 10% off" 
+            : "e.g. 5000 = ₦5,000 off";
+        });
+
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          const f = e.target;
+
+          const data = {
+            code: f.code.value.trim().toUpperCase(),
+            description: f.description.value.trim(),
+            type: f.type.value,
+            value: Number(f.value.value),
+            minOrder: Number(f.minOrder.value) || 0,
+            usageLimit: Number(f.usageLimit.value) || 0,
+            usageCount: 0,
+            active: true,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          };
+
+          if (f.expiresAt.value) {
+            data.expiresAt = firebase.firestore.Timestamp.fromDate(new Date(f.expiresAt.value));
+          }
+
+          try {
+            // Check for duplicate code
+            const existing = await db.collection("coupons").where("code", "==", data.code).get();
+            if (!existing.empty) return toast("That coupon code already exists", "error");
+
+            await db.collection("coupons").add(data);
+            toast("Coupon created!", "success");
+            render();
+          } catch (err) {
+            toast("Failed: " + err.message, "error");
+          }
+        };
+      }
+
+      render();
+    });
+  </script>
+</body>
+</html>
