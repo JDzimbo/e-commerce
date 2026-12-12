@@ -38,7 +38,7 @@
   <script src="../js/checkout.js"></script>
   <script src="../js/account.js"></script>
   <script src="../js/main.js"></script>
-  <script src="../js/reviews.js"></script>
+
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       const mount = document.getElementById("productDetails");
@@ -72,7 +72,7 @@
 
       const me = getUser();
       const isOwner = me && me.id === p.sellerId;
-      const saved = isInWishlist(p.id);
+      const saved = me ? await isInWishlist(p.id) : false;
       const sellerName = seller ? (seller.businessName || seller.name) : "Unknown";
       const ratingAvg = p.ratingAvg || 0;
       const ratingCount = p.ratingCount || 0;
@@ -125,8 +125,8 @@
           const qty = Math.max(1, Number(document.getElementById("qty").value) || 1);
           addToCart(p.id, qty);
         };
-        document.getElementById("wishBtn").onclick = () => {
-          const nowSaved = toggleWishlist(p.id);
+        document.getElementById("wishBtn").onclick = async () => {
+          const nowSaved = await toggleWishlist(p.id);
           document.getElementById("wishBtn").textContent = nowSaved ? "♥ Saved" : "♡ Wishlist";
         };
       }
