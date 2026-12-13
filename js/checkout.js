@@ -1,5 +1,5 @@
 // ============================================================
-// JDstore — Orders + Emails + GA4 + Delivery Zones + Coupons
+// JDstore — Orders + Emails + GA4 + Delivery Zones + Coupons + Stock
 // ============================================================
 
 if (typeof emailjs !== 'undefined') {
@@ -18,6 +18,7 @@ async function placeOrder(shipping, coupon = null) {
   const items = cart.map(c => {
     const p = products.find(x => x.id === c.productId);
     if (!p) throw new Error("A product in your cart is no longer available");
+    if (p.stock < c.qty) throw new Error(`Only ${p.stock} of ${p.name} left in stock`);
     return { productId: p.id, name: p.name, price: p.price, qty: c.qty, sellerId: p.sellerId };
   });
 
@@ -47,15 +48,28 @@ async function placeOrder(shipping, coupon = null) {
   const orderId = docRef.id;
   const shortId = orderId.slice(-6).toUpperCase();
 
-  // 2. Record coupon usage
+  // 2. HIDDEN FIX: Deduct Stock
+  for (const item of items) {
+    try {
+      const productRef = db.collection("products").doc(item.productId);
+      // Use increment to safely subtract from the current stock
+      await productRef.update({
+        stock: firebase.firestore.FieldValue.increment(-item.qty)
+      });
+    } catch (err) {
+      console.error("Failed to deduct stock for " + item.name, err);
+    }
+  }
+
+  // 3. Record coupon usage
   if (coupon && coupon.couponId) {
     await recordCouponUsage(coupon.couponId);
   }
 
-  // 3. Clear cart
+  // 4. Clear cart
   clearCart();
 
-  // 4. Buyer email
+  // 5. Buyer email
   if (typeof emailjs !== 'undefined') {
     const buyerParams = {
       to_name: user.name || "Customer",
@@ -70,7 +84,7 @@ async function placeOrder(shipping, coupon = null) {
       .catch((err) => console.error("❌ Buyer email failed:", err));
   }
 
-  // 5. Seller emails
+  // 6. Seller emails
   if (typeof emailjs !== 'undefined' && sellerIds.length) {
     for (const sellerId of sellerIds) {
       try {
@@ -102,7 +116,7 @@ async function placeOrder(shipping, coupon = null) {
 
         emailjs.send("service_xmv3r2h", "template_kdefo6j", sellerParams)
           .then(() => console.log(`✅ Seller email sent to ${seller.email}`))
-          .catch((err) => console.error(`❌ Seller email failed for ${seller.email}:`, err));
+          .catch((err) => console.error(`❌ Seller email failed for`, err));
           
       } catch (err) {
         console.error("❌ Error notifying seller:", err);
@@ -110,7 +124,7 @@ async function placeOrder(shipping, coupon = null) {
     }
   }
 
-  // 6. GA4 purchase event
+  // 7. GA4 purchase event
   if (typeof gtag !== 'undefined') {
     gtag('event', 'purchase', {
       transaction_id: shortId,
