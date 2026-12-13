@@ -1,25 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#e07a3f">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="JDstore">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-
   <script src="https://js.sentry-cdn.com/41341fb45574038f30826d1d639c1395.min.js" crossorigin="anonymous"></script>
-  <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-M8ZP1Y65YG"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-M8ZP1Y65YG');
-</script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-M8ZP1Y65YG"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-M8ZP1Y65YG');
+  </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JDstore — Everything you need, delivered.</title>
-    <meta name="description" content="Shop electronics, fashion, home goods, building materials, solar and more — from trusted sellers across Nigeria.">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#e07a3f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="JDstore">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="description" content="Shop electronics, fashion, home goods, building materials, solar and more — from trusted sellers across Nigeria.">
   <meta property="og:title" content="JDstore — Everything you need, delivered.">
   <meta property="og:description" content="Nigeria's trusted multi-vendor marketplace.">
   <meta property="og:type" content="website">
@@ -75,6 +75,37 @@
         <p style="font-size:0.9rem">We're here to help with every order.</p>
       </div>
     </div>
+
+    <!-- Why Trust JDstore -->
+    <div class="section-head" style="margin-top:56px">
+      <h2>Why Trust JDstore?</h2>
+    </div>
+    
+    <div class="card mb-24" style="padding:32px; background:#faf7f2">
+      <div class="grid grid-2" style="gap:32px">
+        <div>
+          <h3 style="color:var(--secondary)">🛡️ 100% Buyer Protection</h3>
+          <ul class="mt-16" style="list-style:none;padding:0;line-height:2;color:var(--text-muted)">
+            <li>✅ Pay on Delivery available</li>
+            <li>✅ 7-day return window</li>
+            <li>✅ Full refund if not delivered</li>
+          </ul>
+        </div>
+        <div>
+          <h3 style="color:var(--secondary)">🏪 Verified Sellers Only</h3>
+          <ul class="mt-16" style="list-style:none;padding:0;line-height:2;color:var(--text-muted)">
+            <li>✅ Real names & bank accounts</li>
+            <li>✅ Physical business addresses</li>
+            <li>✅ Manual admin approval</li>
+          </ul>
+        </div>
+      </div>
+      <div class="divider" style="margin:24px 0"></div>
+      <div class="text-center">
+        <p class="muted mb-16">Read more about how we keep you safe.</p>
+        <a href="pages/about.html" class="btn btn-outline">Learn About Our Guarantee</a>
+      </div>
+    </div>
   </main>
 
   <div data-footer></div>
@@ -90,6 +121,9 @@
   <script src="js/auth.js"></script>
   <script src="js/cart.js"></script>
   <script src="js/products.js"></script>
+  <script src="js/reviews.js"></script>
+  <script src="js/checkout.js"></script>
+  <script src="js/account.js"></script>
   <script src="js/main.js"></script>
 
   <script>
@@ -101,7 +135,7 @@
           <div class="name">${c.name}</div>
         </a>`).join("");
 
-      // Featured products (wait for database)
+      // Featured products
       const featured = await getProducts();
       document.getElementById("featuredGrid").innerHTML = 
         featured.slice(0, 8).map(productCardHTML).join("");

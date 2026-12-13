@@ -89,10 +89,13 @@ function buildFooter() {
             <a href="${root}pages/cart.html">Cart</a>
           </div>
           <div>
-            <h4>Support</h4>
-            <a href="${root}pages/help.html">Help Center</a>
+            <h4>Company & Support</h4>
+            <a href="${root}pages/about.html">About Us</a>
             <a href="${root}pages/contact.html">Contact Us</a>
+            <a href="${root}pages/help.html">Help Center</a>
             <a href="${root}pages/returns.html">Returns</a>
+            <a href="${root}pages/terms.html">Terms of Service</a>
+            <a href="${root}pages/privacy.html">Privacy Policy</a>
           </div>
         </div>
         <div class="footer-bottom">
