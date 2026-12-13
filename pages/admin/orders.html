@@ -141,10 +141,10 @@
               </div>`;
           }).join("");
 
-          tableMount.querySelectorAll(".status-select").forEach(sel => {
+                   tableMount.querySelectorAll(".status-select").forEach(sel => {
             sel.onchange = async () => {
               try {
-                await db.collection("orders").doc(sel.dataset.orderId).update({ status: sel.value });
+                await updateOrderStatus(sel.dataset.orderId, sel.value);
                 toast(`Order status: ${sel.value}`, "success");
                 render();
               } catch (err) {

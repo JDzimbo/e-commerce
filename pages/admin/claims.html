@@ -146,9 +146,9 @@
             resolvedAt: firebase.firestore.FieldValue.serverTimestamp()
           });
 
-          // 2. HIDDEN FIX 5: If resolved, auto-cancel the order so it drops from seller payout
+          // 2. HIDDEN FIX 5: If resolved, auto-cancel the order (restores stock)
           if (newStatus === "resolved" && orderId) {
-            await db.collection("orders").doc(orderId).update({ status: "cancelled" });
+            await updateOrderStatus(orderId, "cancelled");
           }
 
           // 3. Get claim details for email

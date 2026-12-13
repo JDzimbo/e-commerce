@@ -1,14 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <link rel="manifest" href="../manifest.json">
-  <meta name="theme-color" content="#e07a3f">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="JDstore">
-  <link rel="apple-touch-icon" href="../icons/icon-192.png">
-
   <script src="https://js.sentry-cdn.com/41341fb45574038f30826d1d639c1395.min.js" crossorigin="anonymous"></script>
-  <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-M8ZP1Y65YG"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -19,6 +12,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Orders — JDstore</title>
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#e07a3f">
   <link rel="stylesheet" href="../css/style.css">
   <style>
     .order-progress { display: flex; align-items: center; margin: 20px 0; gap: 0; }
@@ -90,6 +85,7 @@
   <script src="../js/auth.js"></script>
   <script src="../js/cart.js"></script>
   <script src="../js/products.js"></script>
+  <script src="../js/reviews.js"></script>
   <script src="../js/checkout.js"></script>
   <script src="../js/account.js"></script>
   <script src="../js/main.js"></script>
@@ -155,6 +151,7 @@
           const currentIndex = STEPS.indexOf(o.status);
           const isCancelled = o.status === "cancelled";
           const canClaim = (o.status === "shipped" || o.status === "delivered");
+          const canCancel = (o.status === "pending");
           const existingClaim = claimsByOrder[o.id];
 
           let progressHTML = isCancelled
@@ -234,6 +231,12 @@
               </div>
 
               ${claimHTML}
+
+              ${canCancel ? `
+                <div class="mt-16">
+                  <button class="btn btn-outline btn-sm" data-cancel="${o.id}">Cancel Order</button>
+                </div>
+              ` : ""}
             </div>`;
         }).join("");
 
@@ -241,6 +244,20 @@
           btn.onclick = () => {
             document.getElementById("claimOrderId").value = btn.dataset.claim;
             modal.classList.add("open");
+          };
+        });
+
+        wrap.querySelectorAll("[data-cancel]").forEach(btn => {
+          btn.onclick = async () => {
+            if (confirm("Are you sure you want to cancel this order? This will restore the stock.")) {
+              try {
+                await updateOrderStatus(btn.dataset.cancel, "cancelled");
+                toast("Order cancelled", "info");
+                render();
+              } catch (err) {
+                toast("Error: " + err.message, "error");
+              }
+            }
           };
         });
       }

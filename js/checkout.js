@@ -162,5 +162,27 @@ async function getUserOrders(userId) {
 }
 
 async function updateOrderStatus(orderId, status) {
+  // 1. Get the order first to check the old status
+  const orderDoc = await db.collection("orders").doc(orderId).get();
+  if (!orderDoc.exists) throw new Error("Order not found");
+  
+  const order = orderDoc.data();
+  const oldStatus = order.status;
+
+  // 2. Update the order status
   await db.collection("orders").doc(orderId).update({ status });
+
+  // 3. If changing to 'cancelled', restore the stock
+  if (status === "cancelled" && oldStatus !== "cancelled") {
+    for (const item of order.items) {
+      try {
+        await db.collection("products").doc(item.productId).update({
+          stock: firebase.firestore.FieldValue.increment(item.qty)
+        });
+        console.log(`✅ Restored ${item.qty} of ${item.name}`);
+      } catch (err) {
+        console.error(`Failed to restore stock for ${item.name}:`, err);
+      }
+    }
+  }
 }
