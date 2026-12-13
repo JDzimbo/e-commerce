@@ -1,14 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <link rel="manifest" href="../../manifest.json">
-  <meta name="theme-color" content="#e07a3f">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="JDstore">
-  <link rel="apple-touch-icon" href="../../icons/icon-192.png">
-
   <script src="https://js.sentry-cdn.com/41341fb45574038f30826d1d639c1395.min.js" crossorigin="anonymous"></script>
-  <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-M8ZP1Y65YG"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -19,6 +12,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Claims — JDstore Admin</title>
+  <link rel="manifest" href="../../manifest.json">
+  <meta name="theme-color" content="#e07a3f">
   <link rel="stylesheet" href="../../css/style.css">
 </head>
 <body>
@@ -34,7 +29,7 @@
         <a href="orders.html">🧾 Orders</a>
         <a href="customers.html">👥 Customers</a>
         <a href="claims.html" class="active">⚠️ Claims</a>
-        <a href="coupons.html">??? Coupons</a>
+        <a href="coupons.html">🎟️ Coupons</a>
       </aside>
 
       <section class="dash-main" id="dashMain"><p>Loading claims...</p></section>
@@ -53,6 +48,7 @@
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
   <script src="../../js/products.js"></script>
+  <script src="../../js/coupons.js"></script>
   <script src="../../js/checkout.js"></script>
   <script src="../../js/account.js"></script>
   <script src="../../js/main.js"></script>
@@ -89,22 +85,20 @@
               }">${c.status}</span>
             </div>
             <p class="mt-8">${c.details}</p>
-
+            <div class="flex-between mt-16">
+              <small class="muted">Order: #${c.orderId.slice(-6).toUpperCase()} · ${new Date(c.createdAt?.toMillis() || 0).toLocaleDateString()}</small>
+              ${c.status === "open" ? `
+                <div class="flex gap-8">
+                  <button class="btn btn-primary btn-sm" data-resolve="${c.id}" data-order="${c.orderId}">✓ Resolve</button>
+                  <button class="btn btn-danger btn-sm" data-reject="${c.id}">Reject</button>
+                </div>
+              ` : ""}
+            </div>
             ${showResolution && c.resolutionNote ? `
               <div class="mt-16" style="padding:10px 14px;background:${c.status === 'resolved' ? '#e3f4ea' : '#fbe4e1'};border-left:4px solid ${c.status === 'resolved' ? 'var(--success)' : 'var(--danger)'};border-radius:6px">
                 <small><strong>${c.status === 'resolved' ? 'Resolution' : 'Reason'}:</strong> ${c.resolutionNote}</small>
               </div>
             ` : ""}
-
-            <div class="flex-between mt-16">
-              <small class="muted">Order: #${c.orderId.slice(-6).toUpperCase()} · ${new Date(c.createdAt?.toMillis() || 0).toLocaleDateString()}</small>
-              ${c.status === "open" ? `
-                <div class="flex gap-8">
-                  <button class="btn btn-primary btn-sm" data-resolve="${c.id}">✓ Resolve</button>
-                  <button class="btn btn-danger btn-sm" data-reject="${c.id}">Reject</button>
-                </div>
-              ` : ""}
-            </div>
           </div>`;
 
         mount.innerHTML = `
@@ -128,37 +122,40 @@
         `;
 
         mount.querySelectorAll("[data-resolve]").forEach(btn => {
-          btn.onclick = () => handleResolution(btn.dataset.resolve, "resolved");
+          btn.onclick = () => handleResolution(btn.dataset.resolve, "resolved", btn.dataset.order);
         });
 
         mount.querySelectorAll("[data-reject]").forEach(btn => {
-          btn.onclick = () => handleResolution(btn.dataset.reject, "rejected");
+          btn.onclick = () => handleResolution(btn.dataset.reject, "rejected", null);
         });
       }
 
-      async function handleResolution(claimId, newStatus) {
+      async function handleResolution(claimId, newStatus, orderId) {
         const notePrompt = newStatus === "resolved"
-          ? "What was the resolution? (e.g. 'Refunded ₦620,000 to buyer's bank', 'Replacement shipped')"
-          : "Why is this claim being rejected? (e.g. 'Item was delivered in good condition')";
+          ? "What was the resolution? (e.g. 'Refunded ₦620,000 to buyer's bank')"
+          : "Why is this claim being rejected?";
         
         const note = prompt(notePrompt, "");
-        if (!note || !note.trim()) {
-          return toast("A resolution note is required", "error");
-        }
+        if (!note || !note.trim()) return toast("A resolution note is required", "error");
 
         try {
-          // 1. Update claim in Firestore
+          // 1. Update claim
           await db.collection("claims").doc(claimId).update({
             status: newStatus,
             resolutionNote: note.trim(),
             resolvedAt: firebase.firestore.FieldValue.serverTimestamp()
           });
 
-          // 2. Get claim details for email
+          // 2. HIDDEN FIX 5: If resolved, auto-cancel the order so it drops from seller payout
+          if (newStatus === "resolved" && orderId) {
+            await db.collection("orders").doc(orderId).update({ status: "cancelled" });
+          }
+
+          // 3. Get claim details for email
           const claimDoc = await db.collection("claims").doc(claimId).get();
           const claim = claimDoc.data();
 
-          // 3. Send email to buyer
+          // 4. Send email
           if (typeof emailjs !== 'undefined' && claim.userEmail) {
             const emailParams = {
               buyer_name: claim.userName,
@@ -169,7 +166,7 @@
             };
 
             emailjs.send("service_xmv3r2h", "template_0nm8nrc", emailParams)
-              .then(() => console.log("✅ Resolution email sent to", claim.userEmail))
+              .then(() => console.log("✅ Resolution email sent"))
               .catch((err) => console.error("❌ Email failed:", err));
           }
 

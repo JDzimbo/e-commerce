@@ -93,11 +93,13 @@
 
         count.textContent = `${list.length} product${list.length === 1 ? "" : "s"} found`;
 
-        grid.innerHTML = list.length
+                grid.innerHTML = list.length
           ? list.map(productCardHTML).join("")
           : `<div class="empty" style="grid-column:1/-1">
                <div class="icon">🔎</div>
                <h2>No products found</h2>
+               <p>Try searching for a different keyword or browsing another category.</p>
+               <a class="btn btn-primary" href="products.html">Clear Filters</a>
              </div>`;
       }
 
