@@ -1,14 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <link rel="manifest" href="../../manifest.json">
-  <meta name="theme-color" content="#e07a3f">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="JDstore">
-  <link rel="apple-touch-icon" href="../../icons/icon-192.png">
-
   <script src="https://js.sentry-cdn.com/41341fb45574038f30826d1d639c1395.min.js" crossorigin="anonymous"></script>
-  <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-M8ZP1Y65YG"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -19,6 +12,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>All Orders — JDstore Admin</title>
+  <link rel="manifest" href="../../manifest.json">
+  <meta name="theme-color" content="#e07a3f">
   <link rel="stylesheet" href="../../css/style.css">
 </head>
 <body>
@@ -33,28 +28,26 @@
         <a href="products.html">📦 Products</a>
         <a href="orders.html" class="active">🧾 Orders</a>
         <a href="customers.html">👥 Customers</a>
-        <a href="claims.html">?? Claims</a>
-        <a href="coupons.html">??? Coupons</a>
+        <a href="claims.html">⚠️ Claims</a>
+        <a href="coupons.html">🎟️ Coupons</a>
       </aside>
 
-      <section class="dash-main" id="dashMain">
-        <p>Loading orders...</p>
-      </section>
+      <section class="dash-main" id="dashMain"><p>Loading orders...</p></section>
     </div>
   </main>
 
   <div data-footer></div>
 
-  <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
   <script src="../../js/firebase.js"></script>
-  
+
   <script src="../../js/config.js"></script>
   <script src="../../js/auth.js"></script>
   <script src="../../js/cart.js"></script>
   <script src="../../js/products.js"></script>
+  <script src="../../js/coupons.js"></script>
   <script src="../../js/checkout.js"></script>
   <script src="../../js/account.js"></script>
   <script src="../../js/main.js"></script>
@@ -150,9 +143,13 @@
 
           tableMount.querySelectorAll(".status-select").forEach(sel => {
             sel.onchange = async () => {
-              await db.collection("orders").doc(sel.dataset.orderId).update({ status: sel.value });
-              toast(`Order status: ${sel.value}`, "success");
-              render();
+              try {
+                await db.collection("orders").doc(sel.dataset.orderId).update({ status: sel.value });
+                toast(`Order status: ${sel.value}`, "success");
+                render();
+              } catch (err) {
+                toast("Error: " + err.message, "error");
+              }
             };
           });
         }
